@@ -34,8 +34,11 @@ Route::post('/login', [AuthController::class, 'login'])
 
 // Every route below carries a per-route `throttle:plugin-*` ceiling; the
 // limits and the plugin cadences behind them are in AppServiceProvider.
+// `verified` also covers a web session reaching these routes through
+// statefulApi(), not only tokens (a no-op while EMAIL_VERIFICATION is off).
 Route::middleware([
     'auth:sanctum',
+    'verified',
 ])->group(function () {
     Route::get('/me', [AuthController::class, 'me'])->middleware('throttle:plugin-poll');
     Route::post('/logout', [AuthController::class, 'logout'])->middleware('throttle:plugin-poll')->name('api.logout');

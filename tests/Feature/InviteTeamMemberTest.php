@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Jetstream\InviteTeamMember;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Jetstream\Features;
@@ -41,4 +42,20 @@ test('team member invitations can be cancelled', function () {
     $this->delete('/team-invitations/'.$invitation->id);
 
     $this->assertCount(0, $user->currentTeam->fresh()->teamInvitations);
+});
+
+test('team invitations are rate limited per user', function () {
+    Mail::fake();
+
+    $this->actingAs($user = User::factory()->withPersonalTeam()->create());
+
+    foreach (range(1, InviteTeamMember::INVITATIONS_PER_HOUR) as $n) {
+        $this->post('/teams/'.$user->currentTeam->id.'/members', ['email' => "invitee{$n}@example.com", 'role' => 'admin'])
+            ->assertSessionHasNoErrors();
+    }
+
+    $this->post('/teams/'.$user->currentTeam->id.'/members', ['email' => 'one-too-many@example.com', 'role' => 'admin'])
+        ->assertSessionHasErrorsIn('addTeamMember', 'email');
+
+    Mail::assertSentCount(InviteTeamMember::INVITATIONS_PER_HOUR);
 });

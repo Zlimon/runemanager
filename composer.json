@@ -3,7 +3,7 @@
     "type": "project",
     "description": "A CMS for Old School RuneScape community clans and groups.",
     "keywords": ["laravel", "framework"],
-    "license": "MIT",
+    "license": "AGPL-3.0-only",
     "require": {
         "php": "^8.5.12",
         "ext-curl": "*",

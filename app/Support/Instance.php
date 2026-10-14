@@ -85,6 +85,22 @@ class Instance
     }
 
     /**
+     * The browser-facing Reverb connection details, emitted into the page so a
+     * single built bundle works on any host. Distinct from the server-side
+     * broadcaster options. Null host/port/scheme make the bundle fall back to
+     * its VITE_REVERB_* build values (local dev). Never includes the app secret.
+     *
+     * @return array{key: ?string, host: ?string, port: ?int, scheme: ?string}
+     */
+    public static function reverbClientConfig(): array
+    {
+        return [
+            'key' => config('broadcasting.connections.reverb.key'),
+            ...config('runemanager.reverb_client'),
+        ];
+    }
+
+    /**
      * The configured clan (CLAN) or group (GROUP) name, or null in CASUAL mode.
      */
     public static function name(): ?string
@@ -98,6 +114,24 @@ class Instance
         }
 
         return null;
+    }
+
+    /**
+     * The name legal documents and the footer use for this site: the clan or
+     * group name, else the application name.
+     */
+    public static function displayName(): string
+    {
+        return self::name() ?: (string) config('app.name');
+    }
+
+    /**
+     * The operator's public contact email, shown in the privacy policy and
+     * terms for data requests and takedown notices, or null when unset.
+     */
+    public static function operatorEmail(): ?string
+    {
+        return SettingHelper::getSetting('operator_email') ?: null;
     }
 
     /**

@@ -17,7 +17,8 @@ class AccountProfile
      */
     public function header(Account $account, ?User $viewer): array
     {
-        $account->loadMissing('equipment');
+        $account->loadMissing('equipment', 'user');
+        $presence = ! $account->hidesPresenceFrom($viewer);
 
         return [
             'account' => (new AccountResource($account))->resolve(),
@@ -29,11 +30,11 @@ class AccountProfile
 
             // Live status-orb values; updated over the account channel
             // (VitalsUpdated). Null until the plugin first pushes them.
-            'vitals' => $account->vitalsPayload(),
+            'vitals' => $presence ? $account->vitalsPayload() : null,
 
             // Named area the character is in (for the minimap caption); updated
             // live over the account channel (StatusUpdated).
-            'location' => $account->location,
+            'location' => $presence ? $account->location : null,
         ];
     }
 

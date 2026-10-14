@@ -27,6 +27,7 @@ class GeneralSettingsController extends Controller
                 'clan_name' => (string) SettingHelper::getSetting('clan_name', ''),
                 'group_name' => (string) SettingHelper::getSetting('group_name', ''),
                 'instance_description' => (string) SettingHelper::getSetting('instance_description', ''),
+                'operator_email' => (string) SettingHelper::getSetting('operator_email', ''),
                 'resource_pack_id' => (int) Instance::defaultResourcePackId(),
                 'default_dark_mode' => (string) SettingHelper::getSetting('default_dark_mode', ''),
                 'public_anonymize_accounts' => Instance::publicAnonymizeAccounts(),

@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import ActionSection from '@/Components/Form/ActionSection.vue';
+import Checkbox from '@/Components/Form/Checkbox.vue';
 import DangerButton from '@/Components/Buttons/DangerButton.vue';
 import DialogModal from '@/Components/Modals/DialogModal.vue';
 import InputError from '@/Components/Form/InputError.vue';
@@ -13,6 +14,7 @@ const passwordInput = ref(null);
 
 const form = useForm({
     password: '',
+    delete_game_data: true,
 });
 
 const confirmUserDeletion = () => {
@@ -49,7 +51,7 @@ const closeModal = () => {
 
         <template #content>
             <div class="max-w-xl text-sm text-base-content/70">
-                Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.
+                Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain (see "Download your data" above).
             </div>
 
             <div class="mt-5">
@@ -80,6 +82,15 @@ const closeModal = () => {
 
                         <InputError :message="form.errors.password" class="mt-2" />
                     </div>
+
+                    <label class="mt-4 flex items-start gap-2">
+                        <Checkbox v-model:checked="form.delete_game_data" class="mt-0.5" />
+                        <span class="text-sm">
+                            Also delete my game data: every OSRS account I have claimed, with its bank, loot, quests,
+                            collection log, hiscores, feed events, screenshots and history. Unticked, the accounts stay
+                            on the site as unclaimed.
+                        </span>
+                    </label>
                 </template>
 
                 <template #footer>

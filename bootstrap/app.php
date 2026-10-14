@@ -11,6 +11,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -31,6 +32,12 @@ return Application::configure(basePath: dirname(__DIR__))
             // instance is configured (covers public pages too, e.g. /feed).
             EnsureInstanceConfigured::class,
         ]);
+        // Which proxies to trust is config (runemanager.trusted_proxies, applied
+        // in AppServiceProvider); config isn't loaded yet when this runs.
+        $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR
+            | Request::HEADER_X_FORWARDED_HOST
+            | Request::HEADER_X_FORWARDED_PORT
+            | Request::HEADER_X_FORWARDED_PROTO);
         $middleware->statefulApi();
         // Refuse a suspended user's still-valid token on every API route.
         $middleware->api(append: [EnsureUserIsNotSuspended::class.':sanctum']);

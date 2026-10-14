@@ -23,7 +23,7 @@ class ApplyInstanceSettings
     }
 
     /**
-     * @param  array{instance_mode: string, clan_name?: ?string, group_name?: ?string, instance_description?: ?string, resource_pack_id?: ?int, default_dark_mode?: ?string, public_anonymize_accounts?: bool}  $validated
+     * @param  array{instance_mode: string, clan_name?: ?string, group_name?: ?string, instance_description?: ?string, operator_email?: ?string, resource_pack_id?: ?int, default_dark_mode?: ?string, public_anonymize_accounts?: bool}  $validated
      * @return bool whether existing account data was wiped
      */
     public function run(array $validated): bool
@@ -39,6 +39,7 @@ class ApplyInstanceSettings
         SettingHelper::setSetting('clan_name', $validated['clan_name'] ?? '');
         SettingHelper::setSetting('group_name', $validated['group_name'] ?? '');
         SettingHelper::setSetting('instance_description', $validated['instance_description'] ?? '');
+        SettingHelper::setSetting('operator_email', $validated['operator_email'] ?? '');
         SettingHelper::setSetting('resource_pack_id', (int) ($validated['resource_pack_id'] ?? 0), 'int');
         SettingHelper::setSetting('default_dark_mode', $validated['default_dark_mode'] ?? '');
         SettingHelper::setSetting('public_anonymize_accounts', $validated['public_anonymize_accounts'] ?? false, 'bool');

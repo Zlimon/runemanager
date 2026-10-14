@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateAccountPrivacyRequest;
+use App\Http\Requests\UpdatePresencePrivacyRequest;
 use App\Models\Account;
 use App\Models\WomPlayer;
 use App\Services\Accounts\UpdateAccountPrivacy;
@@ -29,6 +30,7 @@ class PrivacySettingsController extends Controller
 
         return Inertia::render('Privacy/Index', [
             'wom_enabled' => $womEnabled,
+            'hide_presence' => (bool) $request->user()->hide_presence,
             'accounts' => $request->user()->account()
                 ->with('womPlayer')
                 ->withCount([
@@ -51,6 +53,14 @@ class PrivacySettingsController extends Controller
                 ])
                 ->all(),
         ]);
+    }
+
+    /** Hide (or show again) the member's online status and live position from other members. */
+    public function updatePresence(UpdatePresencePrivacyRequest $request): RedirectResponse
+    {
+        $request->user()->forceFill(['hide_presence' => $request->boolean('hide_presence')])->save();
+
+        return back();
     }
 
     public function update(UpdateAccountPrivacyRequest $request, Account $account, UpdateAccountPrivacy $privacy): RedirectResponse

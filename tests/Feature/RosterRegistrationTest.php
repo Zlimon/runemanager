@@ -24,6 +24,7 @@ function registerPayload(array $overrides = []): array
         'password' => 'password',
         'password_confirmation' => 'password',
         'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature(),
+        'age_confirmed' => true,
         'icon_id' => 4151, // Abyssal whip, from the shared item catalogue
     ], $overrides);
 }

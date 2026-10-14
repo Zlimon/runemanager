@@ -63,6 +63,8 @@ class AccountResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $presence = ! $this->resource->hidesPresenceFrom($request->user());
+
         return [
             'id' => $this->id,
             'user_id' => $this->user_id,
@@ -74,11 +76,11 @@ class AccountResource extends JsonResource
             'rank' => $this->rank,
             'level' => $this->level,
             'xp' => $this->xp,
-            'online' => $this->isOnline(),
-            'activity' => $this->activity,
-            'activity_icon' => $this->activity_icon,
-            'location' => $this->location,
-            'world' => $this->world_number,
+            'online' => $presence && $this->isOnline(),
+            'activity' => $presence ? $this->activity : null,
+            'activity_icon' => $presence ? $this->activity_icon : null,
+            'location' => $presence ? $this->location : null,
+            'world' => $presence ? $this->world_number : null,
             'skills' => $this->whenAppended('skills', function () {
                 return $this->skills;
             }),

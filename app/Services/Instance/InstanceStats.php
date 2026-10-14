@@ -18,7 +18,7 @@ class InstanceStats
         return [
             'accounts' => Account::count(),
             'members' => Account::query()->whereNotNull('user_id')->distinct()->count('user_id'),
-            'online' => Account::query()->online()->count(),
+            'online' => Account::query()->online()->whereDoesntHave('user', fn ($query) => $query->where('hide_presence', true))->count(),
         ];
     }
 }

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, createApp, onMounted, onBeforeUnmount, ref, watch } from "vue";
-import { router } from "@inertiajs/vue3";
+import { router, usePage } from "@inertiajs/vue3";
 import L from "leaflet";
 import AppLayout from "@/Layouts/AppLayout.vue";
 import AccountCard from "@/Components/Cards/AccountCard.vue";
@@ -8,6 +8,9 @@ import EventPanel from "@/Pages/Map/Partials/EventPanel.vue";
 import EventMarkerPopup from "@/Pages/Map/Partials/EventMarkerPopup.vue";
 import { createOsrsMap, gameToLatLng } from "@/composables/useOsrsMap";
 import { useResourcePackIcon } from "@/composables/useResourcePackIcon";
+
+const ownUserId = usePage().props.auth?.user?.id;
+const userChannel = ref(ownUserId ? `App.Models.User.${ownUserId}` : null);
 
 const props = defineProps({
     accounts: {
@@ -363,9 +366,9 @@ onMounted(() => {
         loadEvents(props.focus ? "focus" : "fit");
     }
 
-    window.Echo.private("map")
-        .listen(".AccountMoved", (event) => upsert(event))
-        .listen(".StatusUpdated", (event) => {
+    // Another member hiding their presence is never sent here; our own
+    // hidden updates arrive on our private user channel instead.
+    const onStatus = (event) => {
             const entry = markers.get(event.username);
             if (entry && (entry.account.activity !== event.activity
                 || entry.account.activity_icon !== event.activity_icon
@@ -378,7 +381,12 @@ onMounted(() => {
                 };
                 refreshCard(entry);
             }
-        });
+    };
+
+    const ownChannel = userChannel.value && window.Echo.private(userChannel.value);
+    [window.Echo.private("map"), ownChannel].filter(Boolean).forEach((channel) => channel
+        .listen(".AccountMoved", (event) => upsert(event))
+        .listen(".StatusUpdated", onStatus));
 
     sweepTimer = window.setInterval(sweepStale, 15000);
 });
@@ -390,6 +398,9 @@ onBeforeUnmount(() => {
     window.clearTimeout(urlTimer);
     eventRequest++; // a response still in flight must not draw on the removed map
     window.Echo.leave("map");
+    if (userChannel.value) {
+        window.Echo.leave(userChannel.value);
+    }
     for (const app of popupApps.values()) {
         app.unmount();
     }

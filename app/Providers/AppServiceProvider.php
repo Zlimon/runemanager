@@ -2,10 +2,13 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\PrivacyPolicyController;
+use App\Http\Controllers\TermsOfServiceController;
 use App\Models\User;
 use App\Services\WiseOldMan\WiseOldManClient;
 use App\Support\Roles;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -60,7 +63,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Jetstream registers the legal pages itself; swap in controllers that fill in the instance's details.
+        $this->app->bind(\Laravel\Jetstream\Http\Controllers\Inertia\PrivacyPolicyController::class, PrivacyPolicyController::class);
+        $this->app->bind(\Laravel\Jetstream\Http\Controllers\Inertia\TermsOfServiceController::class, TermsOfServiceController::class);
     }
 
     /**
@@ -68,6 +73,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Set here rather than in bootstrap/app.php so it reads cached config.
+        if ($trustedProxies = config('runemanager.trusted_proxies')) {
+            TrustProxies::at($trustedProxies);
+        }
+
         // Behind a TLS-terminating reverse proxy, PHP sees plain HTTP, so the URL
         // generator would emit http:// asset/links and the browser blocks them as
         // mixed content on an HTTPS page. Force https whenever the configured app

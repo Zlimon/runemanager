@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Rules\DiscordWebhookUrl;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -41,9 +42,20 @@ class DeliverWebhook implements ShouldQueue
         return [10, 60, 300];
     }
 
+    /**
+     * Refuse anything but a Discord webhook (a stored URL may predate the
+     * validation rule) and never follow redirects, so the queue cannot be
+     * steered at internal hosts.
+     */
     public function handle(): void
     {
-        Http::asJson()->timeout(10)->post($this->url, $this->payload)->throw();
+        if (! DiscordWebhookUrl::passes($this->url)) {
+            Log::warning('Webhook delivery refused: URL is not a Discord webhook', ['context' => $this->context]);
+
+            return;
+        }
+
+        Http::asJson()->timeout(10)->withoutRedirecting()->post($this->url, $this->payload)->throw();
     }
 
     public function failed(?Throwable $e): void

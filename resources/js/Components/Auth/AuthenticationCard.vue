@@ -1,4 +1,5 @@
 <script setup>
+import LegalFooter from '@/Components/Display/LegalFooter.vue';
 import Card from '@/Components/Cards/Card.vue';
 import DarkModeToggle from '@/Components/Buttons/DarkModeToggle.vue';
 import GuestPackPicker from '@/Components/ResourcePacks/GuestPackPicker.vue';
@@ -18,5 +19,7 @@ import GuestPackPicker from '@/Components/ResourcePacks/GuestPackPicker.vue';
         <Card class="w-full sm:max-w-md mt-6 shadow-xl">
             <slot />
         </Card>
+
+        <LegalFooter />
     </div>
 </template>

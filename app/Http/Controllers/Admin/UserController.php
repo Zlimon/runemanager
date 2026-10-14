@@ -98,7 +98,8 @@ class UserController extends Controller
     {
         abort_if($user->is($request->user()), 403, 'You cannot delete your own account here.');
 
-        $deleter->delete($user);
+        // The admin page never erases the user's game data.
+        $deleter->delete($user, false);
 
         return redirect()->route('admin.users')->banner("Deleted {$user->name}.");
     }

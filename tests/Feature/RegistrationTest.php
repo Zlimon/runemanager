@@ -36,6 +36,7 @@ test('new users can register', function () {
         'password' => 'password',
         'password_confirmation' => 'password',
         'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature(),
+        'age_confirmed' => true,
         'icon_id' => 4151, // Abyssal whip, from the shared item catalogue
     ]);
 
@@ -54,6 +55,7 @@ test('first user becomes owner and later users become members', function () {
         'password' => 'password',
         'password_confirmation' => 'password',
         'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature(),
+        'age_confirmed' => true,
         'icon_id' => 4151, // Abyssal whip, from the shared item catalogue
     ]);
 
@@ -65,6 +67,7 @@ test('first user becomes owner and later users become members', function () {
         'password' => 'password',
         'password_confirmation' => 'password',
         'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature(),
+        'age_confirmed' => true,
         'icon_id' => 4151, // Abyssal whip, from the shared item catalogue
     ]);
 

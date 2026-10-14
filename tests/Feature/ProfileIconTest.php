@@ -80,6 +80,7 @@ it('registers with the icon the user picked, and requires one', function () {
         'password' => 'password',
         'password_confirmation' => 'password',
         'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature(),
+        'age_confirmed' => true,
     ];
 
     $this->post('/register', $payload)->assertSessionHasErrors(['icon_id' => 'Pick an icon.']);

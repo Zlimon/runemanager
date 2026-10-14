@@ -8,8 +8,10 @@ use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Laravel\Jetstream\Contracts\InvitesTeamMembers;
 use Laravel\Jetstream\Events\InvitingTeamMember;
 use Laravel\Jetstream\Jetstream;
@@ -18,6 +20,8 @@ use Laravel\Jetstream\Rules\Role;
 
 class InviteTeamMember implements InvitesTeamMembers
 {
+    public const INVITATIONS_PER_HOUR = 10;
+
     /**
      * Invite a new team member to the given team.
      */
@@ -27,6 +31,8 @@ class InviteTeamMember implements InvitesTeamMembers
 
         $this->validate($team, $email, $role);
 
+        $this->ensureWithinInvitationLimit($user);
+
         InvitingTeamMember::dispatch($team, $email, $role);
 
         $invitation = $team->teamInvitations()->create([
@@ -35,6 +41,25 @@ class InviteTeamMember implements InvitesTeamMembers
         ]);
 
         Mail::to($email)->send(new TeamInvitation($invitation));
+    }
+
+    /**
+     * Every invitation mails an arbitrary address through the instance's
+     * provider, so one user may send at most INVITATIONS_PER_HOUR of them.
+     */
+    protected function ensureWithinInvitationLimit(User $user): void
+    {
+        $key = 'team-invitations:'.$user->id;
+
+        if (RateLimiter::tooManyAttempts($key, self::INVITATIONS_PER_HOUR)) {
+            throw ValidationException::withMessages([
+                'email' => __('Too many invitations sent. Try again in :minutes minutes.', [
+                    'minutes' => (int) ceil(RateLimiter::availableIn($key) / 60),
+                ]),
+            ])->errorBag('addTeamMember');
+        }
+
+        RateLimiter::hit($key, 3600);
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\WavefrontFile;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -18,18 +19,20 @@ class StoreAvatarRequest extends FormRequest
 
     /**
      * Wavefront OBJ + optional MTL exported by the RuneLite plugin.
-     * OBJ/MTL are plain text so they're validated by extension rather than MIME.
+     * OBJ/MTL are plain text so they're validated by extension rather than MIME,
+     * plus a content check. A player export is a few hundred KB and its MTL a
+     * few KB; the caps leave headroom for the largest NPC models.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
-            'model' => ['required', 'file', 'extensions:obj', 'max:16384'],
-            'material' => ['nullable', 'file', 'extensions:mtl', 'max:4096'],
+            'model' => ['required', 'file', 'extensions:obj', 'max:4096', new WavefrontFile('obj')],
+            'material' => ['nullable', 'file', 'extensions:mtl', 'max:1024', new WavefrontFile('mtl')],
             // The opponent's model, sent only while the player is fighting an NPC.
-            'npc_model' => ['nullable', 'file', 'extensions:obj', 'max:65536'],
-            'npc_material' => ['nullable', 'file', 'extensions:mtl', 'max:8192'],
+            'npc_model' => ['nullable', 'file', 'extensions:obj', 'max:8192', new WavefrontFile('obj')],
+            'npc_material' => ['nullable', 'file', 'extensions:mtl', 'max:1024', new WavefrontFile('mtl')],
         ];
     }
 

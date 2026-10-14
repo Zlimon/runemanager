@@ -146,7 +146,9 @@ return [
     'features' => [
         Features::registration(),
         Features::resetPasswords(),
-        // Features::emailVerification(),
+        // EMAIL_VERIFICATION (also read as config('runemanager.email_verification')):
+        // off by default so self-hosters without a mailer aren't locked out.
+        ...(filter_var(env('EMAIL_VERIFICATION', false), FILTER_VALIDATE_BOOLEAN) ? [Features::emailVerification()] : []),
         Features::updateProfileInformation(),
         Features::updatePasswords(),
         Features::twoFactorAuthentication([

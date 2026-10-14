@@ -79,3 +79,13 @@ test('password can be reset with valid token', function () {
         return true;
     });
 });
+
+test('reset link requests are throttled per IP', function () {
+    Notification::fake();
+
+    foreach (range(1, 5) as $attempt) {
+        $this->post('/forgot-password', ['email' => "user{$attempt}@example.com"])->assertStatus(302);
+    }
+
+    $this->post('/forgot-password', ['email' => 'user6@example.com'])->assertStatus(429);
+});

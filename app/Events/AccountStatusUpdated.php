@@ -28,7 +28,7 @@ class AccountStatusUpdated implements ShouldBroadcastNow
     {
         return [
             new PrivateChannel('account.'.$this->account->id),
-            new PrivateChannel('map'),
+            $this->account->presenceChannel(),
         ];
     }
 

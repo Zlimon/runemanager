@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, onBeforeUnmount, ref } from "vue";
-import { Link } from "@inertiajs/vue3";
+import { Link, usePage } from "@inertiajs/vue3";
 import L from "leaflet";
 import { createOsrsMap, gameToLatLng } from "@/composables/useOsrsMap";
 
@@ -11,6 +11,9 @@ import { createOsrsMap, gameToLatLng } from "@/composables/useOsrsMap";
  * Round and pack-themed like the in-game minimap; clickable through to the full
  * Live Map (centred on this account) when `href` is given.
  */
+const ownUserId = usePage().props.auth?.user?.id;
+const userChannel = ownUserId ? `App.Models.User.${ownUserId}` : null;
+
 const props = defineProps({
     username: {
         type: String,
@@ -64,15 +67,23 @@ onMounted(() => {
     });
     place(props.position);
 
-    window.Echo.private("map").listen(".AccountMoved", (event) => {
+    const onMoved = (event) => {
         if (event.username === props.username) {
             place({ x: event.x, y: event.y, plane: event.plane });
         }
-    });
+    };
+    window.Echo.private("map").listen(".AccountMoved", onMoved);
+    if (userChannel) {
+        // Our own position arrives here while we hide it from other members.
+        window.Echo.private(userChannel).listen(".AccountMoved", onMoved);
+    }
 });
 
 onBeforeUnmount(() => {
     window.Echo.leave("map");
+    if (userChannel) {
+        window.Echo.leave(userChannel);
+    }
     if (map) {
         map.remove();
     }

@@ -30,6 +30,7 @@ class UpdateGeneralSettingsRequest extends FormRequest
             'clan_name' => ['nullable', 'string', 'max:60'],
             'group_name' => ['nullable', 'string', 'max:60'],
             'instance_description' => ['nullable', 'string', 'max:2000'],
+            'operator_email' => ['nullable', 'email', 'max:255'],
             'resource_pack_id' => ['nullable', 'integer', 'exists:resource_packs,id'],
             'default_dark_mode' => ['nullable', 'string', Rule::in(['', 'light', 'dark'])],
             'public_anonymize_accounts' => ['boolean'],

@@ -41,6 +41,7 @@ class MapController extends Controller
         $accounts = Account::onMap()
             ->with('user')
             ->get()
+            ->reject(fn (Account $account): bool => $account->hidesPresenceFrom($request->user()))
             ->map(fn (Account $account): array => [
                 'username' => $account->username,
                 'account_type' => $account->account_type->value,
