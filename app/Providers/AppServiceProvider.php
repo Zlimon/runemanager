@@ -55,6 +55,9 @@ class AppServiceProvider extends ServiceProvider
         'plugin-poll' => 60,
     ];
 
+    /** Unauthenticated /api/plugin/meta reads per IP per minute. */
+    public const PLUGIN_META_PER_MINUTE = 60;
+
     /** A user's whole limiter group allows this many times one route's limit. */
     public const PLUGIN_GROUP_FACTOR = 3;
 
@@ -93,6 +96,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Paces the Wise Old Man sync jobs under WOM's own per-minute limit.
         RateLimiter::for('wiseoldman', fn () => Limit::perMinute(WiseOldManClient::perMinute()));
+
+        // GET /api/plugin/meta is open; the plugin reads it every 30 minutes at most.
+        RateLimiter::for('plugin-meta', fn (Request $request) => Limit::perMinute(self::PLUGIN_META_PER_MINUTE)->by('ip:'.$request->ip()));
 
         foreach (self::PLUGIN_RATE_LIMITS as $name => $perMinute) {
             RateLimiter::for($name, function (Request $request) use ($name, $perMinute): array {

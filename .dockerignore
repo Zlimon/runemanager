@@ -29,3 +29,4 @@ docker/gamedata
 storage/app
 storage/inertia-devtools
 database/*.sqlite
+VERSION

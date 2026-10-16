@@ -17,12 +17,24 @@ use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\LootController;
 use App\Http\Controllers\Api\LootingBagController;
 use App\Http\Controllers\Api\PluginFeedController;
+use App\Http\Controllers\Api\PluginMetaController;
 use App\Http\Controllers\Api\PositionController;
 use App\Http\Controllers\Api\QuestController;
 use App\Http\Controllers\Api\StatusController;
 use App\Http\Controllers\Api\VitalsController;
 use App\Http\Controllers\UserResourcePackController;
+use App\Http\Middleware\EnsurePluginCompatible;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
+
+// The plugin version contract: what this site accepts. Unauthenticated and
+// exempt from the 426 check, so any plugin build can read it first. It never
+// needs a session, and a publicly cacheable response must not set cookies,
+// so Sanctum's stateful-SPA middleware is left out too.
+Route::get('/plugin/meta', [PluginMetaController::class, 'show'])
+    ->middleware('throttle:plugin-meta')
+    ->withoutMiddleware([EnsurePluginCompatible::class, EnsureFrontendRequestsAreStateful::class])
+    ->name('api.plugin.meta');
 
 // Throttled with Fortify's named `login` limiter (5/min per email + IP, defined
 // in FortifyServiceProvider). The api middleware group carries no throttle of

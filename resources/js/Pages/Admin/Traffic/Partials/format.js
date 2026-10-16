@@ -22,6 +22,7 @@ export const flagLabels = {
     oversized: 'Oversized',
     server_error: 'Server error',
     suspended: 'Suspended',
+    upgrade_required: 'Upgrade required',
 };
 
 // The badge colour a flag reads as: hijack attempts and throttling stand out.

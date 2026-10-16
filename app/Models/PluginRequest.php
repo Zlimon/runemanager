@@ -16,13 +16,15 @@ use MongoDB\Laravel\Eloquent\Model;
  * only when the address belongs to a user (people paste passwords into the
  * email field), and always a sha256 `login_email_hash`, so credential
  * stuffing still shows as many distinct addresses; the password is never read.
+ * `plugin_version` and `plugin_protocol` are the version-contract headers as
+ * sent (null when missing), for the per-version breakdown.
  * Pruned after `PrunePluginRequests::RETENTION_DAYS` by `plugin-traffic:prune`.
  */
 #[Connection('mongodb')]
 #[Table('plugin_requests', key: '_id')]
 #[Fillable([
     'user_id', 'account_id', 'token_id', 'account_hash', 'username', 'account_type', 'login_email', 'login_email_hash',
-    'route', 'method', 'path', 'status', 'duration_ms', 'request_bytes', 'ip', 'user_agent', 'flags',
+    'route', 'method', 'path', 'status', 'duration_ms', 'request_bytes', 'ip', 'user_agent', 'plugin_version', 'plugin_protocol', 'flags',
 ])]
 class PluginRequest extends Model
 {
@@ -42,6 +44,7 @@ class PluginRequest extends Model
             'status' => 'int',
             'duration_ms' => 'float',
             'request_bytes' => 'int',
+            'plugin_protocol' => 'int',
         ];
     }
 }

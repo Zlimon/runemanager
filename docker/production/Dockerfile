@@ -65,6 +65,12 @@ RUN chmod +x /usr/local/bin/entrypoint \
     && chown -R www-data:www-data storage bootstrap/cache public /tmp/caddy-config /tmp/caddy-data
 RUN setcap -r /usr/local/bin/frankenphp 2>/dev/null || true
 
+# The release this image runs, reported to the plugin by /api/plugin/meta:
+#   docker build --build-arg APP_VERSION=1.2.0 ...
+# Written to a file rather than ENV so APP_VERSION in .env still overrides it.
+ARG APP_VERSION
+RUN if [ -n "$APP_VERSION" ]; then printf '%s\n' "$APP_VERSION" > /app/VERSION; fi
+
 # Persist across container replacement (see compose.prod.yml).
 VOLUME ["/app/storage", "/app/public/resource-packs"]
 

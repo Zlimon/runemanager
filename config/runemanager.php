@@ -4,6 +4,47 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Version
+    |--------------------------------------------------------------------------
+    |
+    | The release this site runs, reported to the plugin by /api/plugin/meta:
+    | APP_VERSION when set, else a VERSION file at the app root (written into
+    | the image by `--build-arg APP_VERSION=x.y.z`, or by a deploy script),
+    | else "dev". The image deliberately sets no APP_VERSION env var, which
+    | would shadow a value in .env.
+    |
+    */
+
+    'version' => env('APP_VERSION') ?: (is_readable(base_path('VERSION')) ? trim((string) file_get_contents(base_path('VERSION'))) : '') ?: 'dev',
+
+    /*
+    |--------------------------------------------------------------------------
+    | Plugin Compatibility
+    |--------------------------------------------------------------------------
+    |
+    | `protocol` is the range of plugin payload shapes this code accepts. It
+    | is a code constant, not env: an old shape is only dropped by a release
+    | that removes its handling. A plugin outside the range gets 426.
+    |
+    | A plugin must send both version headers; one that sends neither, or an
+    | invalid one, gets 426. `min_version` refuses (426) a plugin that reports
+    | a lower version and defaults to 1.0.0, the baseline. `recommended_version` only
+    | makes the plugin show an "update recommended" notice. Both are
+    | MAJOR.MINOR.PATCH or unset. See EnsurePluginCompatible and PluginMeta.
+    |
+    */
+
+    'plugin' => [
+        'protocol' => [
+            'min' => 1,
+            'max' => 1,
+        ],
+        'min_version' => env('PLUGIN_MIN_VERSION') ?: null,
+        'recommended_version' => env('PLUGIN_RECOMMENDED_VERSION') ?: null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Data Freshness
     |--------------------------------------------------------------------------
     |

@@ -79,6 +79,24 @@ A pre-built image can be used instead of building: set `RUNEMANAGER_IMAGE` in `.
 
 Plugin source and a list of the data it sends: https://github.com/zlimon/runemanager-plugin
 
+## Plugin compatibility
+
+One plugin build talks to many sites on different versions, and players update the plugin late, so compatibility has to hold both ways.
+
+- The plugin sends `X-RuneManager-Plugin` (its version, `x.y.z`) and `X-RuneManager-Protocol` (an integer, bumped only for breaking payload changes) on every request. 1.0.0 is the baseline: a request without both headers, or with an invalid one, is refused like an outdated plugin.
+- `GET /api/plugin/meta` (no login, cached 5 minutes) tells the plugin this site's version (`APP_VERSION`), the protocol range it accepts, `min_plugin_version`, `recommended_plugin_version`, the instance mode and which data it accepts (`features`). The plugin skips anything the site does not list.
+- Every other `/api/*` route answers **426 Upgrade Required** when a version header is missing or invalid, when the protocol is outside the accepted range, or when the plugin's version is below `PLUGIN_MIN_VERSION` (default `1.0.0`). The `Upgrade-Required-Reason` header says whether the plugin (`plugin_outdated`) or the site (`server_outdated`) is behind.
+- Settings → Plugin traffic breaks the logged requests down by plugin version, so you can see who still runs an old one.
+
+Release order for a change to what the plugin sends:
+
+1. The site ships an additive change (new optional fields or a new endpoint).
+2. Managed sites are upgraded.
+3. The plugin release is published.
+4. Plugin Hub approves it.
+5. Wait at least 2 plugin releases **and** 30 days.
+6. Only then remove the old shape (raise the protocol minimum in code, or `PLUGIN_MIN_VERSION`).
+
 ## Configuration reference
 
 Set in `.env` (see `.env.production.example` for the full list). Instance-wide behaviour such as mode, names and the hiscore refresh cadence is configured in the admin UI (Settings), not in `.env`.
@@ -92,6 +110,9 @@ Set in `.env` (see `.env.production.example` for the full list). Instance-wide b
 | `SCHEDULE_OFFSET_MINUTES` | `0` | Shift fixed-time scheduled jobs by 0-59 minutes |
 | `REVERB_CLIENT_HOST` / `_PORT` / `_SCHEME` | from `APP_URL` | Where browsers reach the WebSocket |
 | `REVERB_ALLOWED_ORIGINS` | `APP_URL` host | Comma-separated hosts (wildcards allowed) allowed to open a socket; add `www.` or alias hosts here if people reach the site on them |
+| `APP_VERSION` | the image's version, else `dev` | Release reported to the plugin. An image built with `--build-arg APP_VERSION=x.y.z` reports that; a non-Docker deploy sets it here or writes a `VERSION` file at the app root (e.g. `git describe --tags > VERSION`) |
+| `PLUGIN_MIN_VERSION` | unset | Refuse (426) plugins that report a lower version; see [Plugin compatibility](#plugin-compatibility) |
+| `PLUGIN_RECOMMENDED_VERSION` | unset | Plugins below it show players an "update recommended" notice; never enforced |
 | `TRUSTED_PROXIES` | `*` in compose | Proxies whose `X-Forwarded-*` headers are trusted; safe with the loopback bind |
 | `SESSION_SECURE_COOKIE` | `true` in the example | Send session cookies over HTTPS only |
 | `WOM_API_URL` | `https://api.wiseoldman.net/v2` | Wise Old Man API |

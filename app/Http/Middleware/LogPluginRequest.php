@@ -47,10 +47,12 @@ class LogPluginRequest
 
     public const FLAG_SUSPENDED = 'suspended';
 
+    public const FLAG_UPGRADE_REQUIRED = 'upgrade_required';
+
     public const FLAGS = [
         self::FLAG_UNAUTHENTICATED, self::FLAG_FORBIDDEN, self::FLAG_ACCOUNT_CONFLICT,
         self::FLAG_VALIDATION_FAILED, self::FLAG_MISSING_HEADERS, self::FLAG_THROTTLED,
-        self::FLAG_OVERSIZED, self::FLAG_SERVER_ERROR, self::FLAG_SUSPENDED,
+        self::FLAG_OVERSIZED, self::FLAG_SERVER_ERROR, self::FLAG_SUSPENDED, self::FLAG_UPGRADE_REQUIRED,
     ];
 
     /**
@@ -72,6 +74,9 @@ class LogPluginRequest
         'api.plugin.feed.screenshot' => 4096 * 1024,
         'api.plugin.avatar' => (16384 + 4096 + 65536 + 8192) * 1024,
     ];
+
+    /** The X-RuneManager-Plugin header is kept to this many characters. */
+    public const PLUGIN_VERSION_LENGTH = 32;
 
     /** Rejected (401/429) requests logged per IP per minute; the rest are dropped. */
     public const REJECTIONS_LOGGED_PER_MINUTE = 30;
@@ -189,6 +194,8 @@ class LogPluginRequest
             'request_bytes' => $bytes,
             'ip' => $this->text($request->ip()),
             'user_agent' => $this->text($request->userAgent()),
+            'plugin_version' => $this->text($request->header(EnsurePluginCompatible::VERSION_HEADER), self::PLUGIN_VERSION_LENGTH),
+            'plugin_protocol' => EnsurePluginCompatible::protocol($request),
             'flags' => $this->flags($request, $response, $route, $bytes),
         ];
     }
@@ -222,6 +229,8 @@ class LogPluginRequest
             $status === 403 && $flags === [] => self::FLAG_FORBIDDEN,
             $status === 422 && ! in_array(self::FLAG_MISSING_HEADERS, $flags, true) => self::FLAG_VALIDATION_FAILED,
             $status === 429 => self::FLAG_THROTTLED,
+            // EnsurePluginCompatible refused a plugin outside the version contract.
+            $status === 426 => self::FLAG_UPGRADE_REQUIRED,
             $status >= 500 => self::FLAG_SERVER_ERROR,
             default => null,
         };
@@ -264,8 +273,8 @@ class LogPluginRequest
      * A client-supplied string made safe to store: invalid UTF-8 would make
      * the Mongo insert throw and let the request go unlogged.
      */
-    private function text(?string $value): ?string
+    private function text(?string $value, int $length = 255): ?string
     {
-        return $value === null || $value === '' ? null : mb_substr(mb_scrub($value, 'UTF-8'), 0, 255);
+        return $value === null || $value === '' ? null : mb_substr(mb_scrub($value, 'UTF-8'), 0, $length);
     }
 }

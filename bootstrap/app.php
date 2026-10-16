@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureInstanceConfigured;
+use App\Http\Middleware\EnsurePluginCompatible;
 use App\Http\Middleware\EnsureUserIsNotSuspended;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LimitPluginRequestsByIp;
@@ -43,8 +44,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: [EnsureUserIsNotSuspended::class.':sanctum']);
         // Record every plugin API request's metadata (first, so it sees every
         // failure below it, the IP ceiling's 429s included) for the admin
-        // traffic monitor, then cap each IP before any token lookup.
-        $middleware->api(prepend: [LogPluginRequest::class, LimitPluginRequestsByIp::class]);
+        // traffic monitor, then cap each IP before any token lookup, then
+        // refuse (426) a plugin outside the version contract before any work.
+        $middleware->api(prepend: [LogPluginRequest::class, LimitPluginRequestsByIp::class, EnsurePluginCompatible::class]);
         // Run the per-route `throttle:plugin-*` limits before the plugin's
         // account resolution, whose claim and auto-provision paths write to
         // the database: a throttled request must not create or claim anything.

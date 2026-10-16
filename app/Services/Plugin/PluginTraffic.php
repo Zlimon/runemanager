@@ -5,6 +5,7 @@ namespace App\Services\Plugin;
 use App\Http\Middleware\LogPluginRequest;
 use App\Models\PluginRequest;
 use App\Models\User;
+use App\Support\SemanticVersion;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use MongoDB\BSON\UTCDateTime;
@@ -49,6 +50,9 @@ class PluginTraffic
      * is not enough.
      */
     public const MIN_FLAGGED_EVENTS = 5;
+
+    /** Rows of the plugin-version breakdown, busiest first. */
+    public const PLUGIN_VERSIONS_SHOWN = 25;
 
     /** Unauthenticated requests from one IP, with no user, before it is listed. */
     public const MAX_ANONYMOUS_FAILURES = 10;
@@ -394,6 +398,61 @@ class PluginTraffic
             ['$group' => ['_id' => '$flags', 'count' => ['$sum' => 1]]],
             ['$sort' => ['count' => -1, '_id' => 1]],
         ]))->mapWithKeys(fn (array $row): array => [(string) $row['_id'] => (int) $row['count']])->all();
+    }
+
+    /**
+     * Requests and distinct users per reported plugin version over the whole
+     * retained log (PrunePluginRequests::RETENTION_DAYS), not the page's
+     * window: it answers whether an old plugin is still in use before its
+     * protocol is retired. Versions are grouped as SemanticVersion normalizes
+     * them ("v1.4.0-rc.1" counts as 1.4.0); a request without the header (refused
+     * with 426) counts as "unknown" and an unparseable
+     * header as "invalid" (also refused). The header is client-supplied and /api/plugin/meta
+     * and /api/login are open, so only the busiest PLUGIN_VERSIONS_SHOWN rows
+     * are returned.
+     *
+     * Clean live-ping successes are never logged, and unauthenticated meta
+     * fetches count as requests without a user, so `users` is the column to
+     * read; `requests` undercounts.
+     *
+     * @return array<int, array{version: string, requests: int, users: int}>
+     */
+    public function pluginVersions(): array
+    {
+        $parts = ['$regexFind' => [
+            'input' => ['$ifNull' => ['$plugin_version', '']],
+            'regex' => trim(SemanticVersion::PATTERN, '/'),
+        ]];
+        $part = fn (int $index): array => ['$toString' => ['$toInt' => ['$arrayElemAt' => ['$$parts.captures', $index]]]];
+
+        return array_map(fn (array $row): array => [
+            'version' => (string) $row['_id'],
+            'requests' => (int) $row['requests'],
+            'users' => (int) $row['users'],
+        ], $this->aggregate([
+            ['$project' => [
+                'user_id' => 1,
+                'version' => ['$let' => [
+                    'vars' => ['raw' => ['$ifNull' => ['$plugin_version', null]], 'parts' => $parts],
+                    'in' => ['$switch' => [
+                        'branches' => [
+                            ['case' => ['$eq' => ['$$raw', null]], 'then' => 'unknown'],
+                            ['case' => ['$eq' => ['$$parts', null]], 'then' => 'invalid'],
+                        ],
+                        'default' => ['$concat' => [$part(0), '.', $part(1), '.', $part(2)]],
+                    ]],
+                ]],
+            ]],
+            // Per (version, user) first, so no row holds an unbounded user set.
+            ['$group' => ['_id' => ['version' => '$version', 'user' => '$user_id'], 'requests' => ['$sum' => 1]]],
+            ['$group' => [
+                '_id' => '$_id.version',
+                'requests' => ['$sum' => '$requests'],
+                'users' => ['$sum' => ['$cond' => [['$eq' => [['$ifNull' => ['$_id.user', null]], null]], 0, 1]]],
+            ]],
+            ['$sort' => ['requests' => -1, '_id' => 1]],
+            ['$limit' => self::PLUGIN_VERSIONS_SHOWN],
+        ]));
     }
 
     /**
