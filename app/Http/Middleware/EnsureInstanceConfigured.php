@@ -45,10 +45,11 @@ class EnsureInstanceConfigured
         return $request->routeIs(
             'login', 'login.store', 'logout',
             'register', 'register.store',
-            'password.*', 'two-factor.*',
+            'password.*', 'two-factor.*', 'verification.*',
             'admin.settings', 'admin.settings.update',
             'user.*',
             'items.search', 'items.random',
+            'terms.show', 'policy.show',
         );
     }
 }

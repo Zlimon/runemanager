@@ -21,6 +21,7 @@ use App\Http\Controllers\ScreenshotsController;
 use App\Http\Controllers\StyleguideController;
 use App\Http\Controllers\ThemeController;
 use App\Http\Controllers\UserDarkModeController;
+use App\Http\Controllers\UserDataExportController;
 use App\Http\Controllers\UserResourcePackController;
 use App\Http\Controllers\WelcomeController;
 use App\Http\Controllers\WiseOldManSettingsController;
@@ -249,10 +250,17 @@ Route::middleware([
     Route::delete('/user/resource-pack/{pack}', [UserResourcePackController::class, 'destroy'])
         ->whereNumber('pack')->name('user.resource-pack.destroy');
 
+    // Profile → "Download your data": a JSON file of everything held about the
+    // user. Throttled: it reads every account's history.
+    Route::get('/user/data-export', [UserDataExportController::class, 'show'])
+        ->middleware('throttle:6,1,data-export')->name('user.data-export');
+
     // Settings → Privacy: every per-account switch that decides what others
     // see; the request checks ownership. Its own throttle bucket (the third
     // argument), so toggling many accounts never eats into another route's limit.
     Route::get('/settings/privacy', [PrivacySettingsController::class, 'index'])->name('privacy.index');
+    Route::put('/settings/privacy/presence', [PrivacySettingsController::class, 'updatePresence'])
+        ->middleware('throttle:30,1,privacy')->name('privacy.presence');
     Route::put('/settings/privacy/{account}', [PrivacySettingsController::class, 'update'])
         ->middleware('throttle:30,1,privacy')->name('privacy.update');
     // A manual Wise Old Man refresh; the service allows one per account a day.

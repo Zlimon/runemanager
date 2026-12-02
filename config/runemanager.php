@@ -4,6 +4,47 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Version
+    |--------------------------------------------------------------------------
+    |
+    | The release this site runs, reported to the plugin by /api/plugin/meta:
+    | APP_VERSION when set, else a VERSION file at the app root (written into
+    | the image by `--build-arg APP_VERSION=x.y.z`, or by a deploy script),
+    | else "dev". The image deliberately sets no APP_VERSION env var, which
+    | would shadow a value in .env.
+    |
+    */
+
+    'version' => env('APP_VERSION') ?: (is_readable(base_path('VERSION')) ? trim((string) file_get_contents(base_path('VERSION'))) : '') ?: 'dev',
+
+    /*
+    |--------------------------------------------------------------------------
+    | Plugin Compatibility
+    |--------------------------------------------------------------------------
+    |
+    | `protocol` is the range of plugin payload shapes this code accepts. It
+    | is a code constant, not env: an old shape is only dropped by a release
+    | that removes its handling. A plugin outside the range gets 426.
+    |
+    | A plugin must send both version headers; one that sends neither, or an
+    | invalid one, gets 426. `min_version` refuses (426) a plugin that reports
+    | a lower version and defaults to 1.0.0, the baseline. `recommended_version` only
+    | makes the plugin show an "update recommended" notice. Both are
+    | MAJOR.MINOR.PATCH or unset. See EnsurePluginCompatible and PluginMeta.
+    |
+    */
+
+    'plugin' => [
+        'protocol' => [
+            'min' => 1,
+            'max' => 1,
+        ],
+        'min_version' => env('PLUGIN_MIN_VERSION') ?: null,
+        'recommended_version' => env('PLUGIN_RECOMMENDED_VERSION') ?: null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Data Freshness
     |--------------------------------------------------------------------------
     |
@@ -116,5 +157,79 @@ return [
         'poll_interval_ms' => (int) env('FEED_POLL_INTERVAL_MS', 15_000),
 
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Scheduler
+    |--------------------------------------------------------------------------
+    |
+    | `items_sync` registers the weekly `items:sync` job; turn it off where the
+    | item catalogue is provisioned by other means. `schedule_offset_minutes`
+    | (0-59) shifts the fixed-time jobs so many instances don't call the same
+    | external services in the same minute. Both are read from config only,
+    | because routes/console.php must not need the database at boot.
+    |
+    */
+
+    'items_sync' => filter_var(env('ITEMS_SYNC', true), FILTER_VALIDATE_BOOLEAN),
+
+    'schedule_offset_minutes' => max(0, min(59, (int) env('SCHEDULE_OFFSET_MINUTES', 0))),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Email Verification
+    |--------------------------------------------------------------------------
+    |
+    | When on, new users must verify their email before using `verified`
+    | routes or logging in from the plugin. Off by default so a self-hosted
+    | instance without a working mailer doesn't lock its users out; managed
+    | hosting turns it on. The same env var enables Fortify's feature
+    | (config/fortify.php), and User::hasVerifiedEmail() treats everyone as
+    | verified while it is off.
+    |
+    */
+
+    'email_verification' => filter_var(env('EMAIL_VERIFICATION', false), FILTER_VALIDATE_BOOLEAN),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Reverb (browser-facing)
+    |--------------------------------------------------------------------------
+    |
+    | Where browsers reach the WebSocket, which differs from the server-side
+    | REVERB_* values Laravel broadcasts to (e.g. http://127.0.0.1:8080 behind a
+    | proxy). Unset values default to APP_URL's host and scheme, and 443/80 by
+    | scheme. In the `local` environment unset values stay null so the bundle
+    | falls back to the VITE_REVERB_* build values and Sail dev keeps working.
+    |
+    */
+
+    'reverb_client' => (function (): array {
+        $local = env('APP_ENV') === 'local';
+        $appUrl = parse_url((string) env('APP_URL', 'http://localhost'));
+        $scheme = env('REVERB_CLIENT_SCHEME') ?: ($local ? null : ($appUrl['scheme'] ?? 'https'));
+        $port = env('REVERB_CLIENT_PORT') ?: ($local ? null : ($appUrl['port'] ?? ($scheme === 'https' ? 443 : 80)));
+
+        return [
+            'host' => env('REVERB_CLIENT_HOST') ?: ($local ? null : ($appUrl['host'] ?? null)),
+            'port' => $port === null ? null : (int) $port,
+            'scheme' => $scheme,
+        ];
+    })(),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Trusted Proxies
+    |--------------------------------------------------------------------------
+    |
+    | Comma-separated addresses/CIDRs of the reverse proxy in front of the app
+    | (or '*' to trust the calling address), so client IPs, scheme and host
+    | come from its X-Forwarded-* headers. Unset trusts nothing. Only trust a
+    | proxy the app port is not reachable around, or the headers are forgeable.
+    | Applied in AppServiceProvider (TrustProxies::at()).
+    |
+    */
+
+    'trusted_proxies' => env('TRUSTED_PROXIES') ?: null,
 
 ];

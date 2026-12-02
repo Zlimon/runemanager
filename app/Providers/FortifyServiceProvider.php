@@ -6,6 +6,7 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Http\Controllers\ThrottledPasswordResetLinkController;
 use App\Http\Middleware\EnsureUserIsNotSuspended;
 use App\Models\Account;
 use App\Models\Item;
@@ -20,6 +21,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -28,7 +30,7 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(PasswordResetLinkController::class, ThrottledPasswordResetLinkController::class);
     }
 
     /**
@@ -90,6 +92,18 @@ class FortifyServiceProvider extends ServiceProvider
 
         RateLimiter::for('two-factor', function (Request $request) {
             return Limit::perMinute(5)->by($request->session()->get('login.id'));
+        });
+
+        // Each forgot-password request mails whatever address is typed in, so
+        // cap it per IP, and per IP + target address (on top of the broker's
+        // 60s per-user throttle). The address alone is not a key: anyone could
+        // then lock a victim out of their own reset for an hour. Applied by
+        // ThrottledPasswordResetLinkController.
+        RateLimiter::for('password-reset', function (Request $request): array {
+            return [
+                Limit::perMinute(5)->by('ip:'.$request->ip()),
+                Limit::perHour(5)->by('ip-email:'.$request->ip().'|'.Str::lower((string) $request->input(Fortify::email()))),
+            ];
         });
     }
 }

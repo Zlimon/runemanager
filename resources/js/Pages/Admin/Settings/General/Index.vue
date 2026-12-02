@@ -26,6 +26,7 @@ const form = useForm({
     clan_name: props.settings.clan_name ?? '',
     group_name: props.settings.group_name ?? '',
     instance_description: props.settings.instance_description ?? '',
+    operator_email: props.settings.operator_email ?? '',
     resource_pack_id: props.settings.resource_pack_id || '',
     default_dark_mode: props.settings.default_dark_mode ?? '',
     public_anonymize_accounts: props.settings.public_anonymize_accounts ?? false,
@@ -114,6 +115,16 @@ const confirmReset = () => {
                               class="textarea textarea-bordered mt-1 block w-full" rows="3"
                               placeholder="A short description of your clan/group, shown on the homepage." />
                     <InputError v-if="form.errors.instance_description" :messages="form.errors.instance_description" />
+                </div>
+
+                <div>
+                    <InputLabel for="operator_email" value="Operator contact email" />
+                    <TextInput id="operator_email" v-model="form.operator_email" type="email" class="mt-1 w-full"
+                               :error="form.errors.operator_email !== undefined" />
+                    <p class="mt-1 text-xs text-base-content/60">
+                        Shown in the privacy policy and terms as the address for data requests and takedown notices.
+                    </p>
+                    <InputError v-if="form.errors.operator_email" :messages="form.errors.operator_email" />
                 </div>
 
                 <div>

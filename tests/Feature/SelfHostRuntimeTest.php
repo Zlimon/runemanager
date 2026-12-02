@@ -1,0 +1,112 @@
+<?php
+
+use App\Helpers\SettingHelper;
+use App\Models\User;
+use App\Support\Instance;
+use App\Support\Roles;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Schedule as ScheduleFacade;
+
+beforeEach(fn () => SettingHelper::setSetting('instance_configured', false, 'bool'));
+
+function scheduledEvents(): array
+{
+    // Re-evaluate routes/console.php against the current config.
+    $schedule = new Schedule;
+    ScheduleFacade::swap($schedule);
+    require base_path('routes/console.php');
+
+    return $schedule->events();
+}
+
+function expressionFor(string $command): ?string
+{
+    return collect(scheduledEvents())
+        ->first(fn ($event) => str_contains((string) $event->command, $command))
+        ?->expression;
+}
+
+it('bootstraps the owner and initial settings', function () {
+    $this->artisan('instance:bootstrap', [
+        '--owner-email' => 'owner@example.com',
+        '--owner-name' => 'Boss',
+        '--owner-password' => 'secret-pass-123',
+        '--mode' => 'clan',
+        '--name' => 'The Clan',
+    ])->assertSuccessful();
+
+    $owner = User::where('email', 'owner@example.com')->firstOrFail();
+
+    expect($owner->hasRole(Roles::OWNER))->toBeTrue()
+        ->and($owner->email_verified_at)->not->toBeNull()
+        ->and(Instance::mode())->toBe('clan')
+        ->and(Instance::name())->toBe('The Clan')
+        ->and(Instance::isConfigured())->toBeTrue();
+});
+
+it('generates and prints a password when none is given', function () {
+    $this->artisan('instance:bootstrap', ['--owner-email' => 'owner@example.com'])
+        ->expectsOutputToContain('with password:')
+        ->assertSuccessful();
+});
+
+it('is idempotent for the same owner', function () {
+    $args = ['--owner-email' => 'owner@example.com', '--mode' => 'casual'];
+
+    $this->artisan('instance:bootstrap', $args)->assertSuccessful();
+    $this->artisan('instance:bootstrap', $args)->assertSuccessful();
+
+    expect(User::count())->toBe(1);
+});
+
+it('refuses a second owner with a different email', function () {
+    $this->artisan('instance:bootstrap', ['--owner-email' => 'owner@example.com'])->assertSuccessful();
+
+    $this->artisan('instance:bootstrap', ['--owner-email' => 'other@example.com'])->assertFailed();
+
+    expect(User::where('email', 'other@example.com')->exists())->toBeFalse();
+});
+
+it('does not schedule items:sync when ITEMS_SYNC is off', function () {
+    config(['runemanager.items_sync' => false]);
+
+    expect(expressionFor('items:sync'))->toBeNull();
+});
+
+it('schedules items:sync weekly by default', function () {
+    expect(expressionFor('items:sync'))->toBe('0 0 * * 0');
+});
+
+it('shifts the fixed-time jobs by the schedule offset', function () {
+    config(['runemanager.schedule_offset_minutes' => 17]);
+
+    expect(expressionFor('wom:sync'))->toBe('17 5 * * *')
+        ->and(expressionFor('plugin-traffic:prune'))->toBe('47 4 * * *')
+        ->and(expressionFor('collection-log:sync'))->toBe('17 0 * * *')
+        ->and(expressionFor('items:sync'))->toBe('17 0 * * 0');
+});
+
+it('emits the reverb client config without the secret', function () {
+    config([
+        'broadcasting.connections.reverb.key' => 'pub-key',
+        'broadcasting.connections.reverb.secret' => 'super-secret-value',
+        'broadcasting.connections.reverb.options.host' => '127.0.0.1',
+        'runemanager.reverb_client' => ['host' => 'ws.example.com', 'port' => 443, 'scheme' => 'https'],
+    ]);
+
+    $html = $this->get('/login')->assertOk()->getContent();
+
+    expect($html)->toContain('window.__reverb')
+        ->toContain('pub-key')
+        ->toContain('ws.example.com')
+        ->not->toContain('127.0.0.1')
+        ->not->toContain('super-secret-value');
+});
+
+it('refuses to bootstrap when APP_URL has no scheme or host', function () {
+    config(['app.url' => 'example.com']);
+
+    $this->artisan('instance:bootstrap', ['--owner-email' => 'owner@example.com'])->assertFailed();
+
+    expect(User::count())->toBe(0);
+});

@@ -27,6 +27,9 @@ const props = defineProps({
     routes: { type: Array, required: true },
     topUsers: { type: Array, required: true },
     suspicious: { type: Array, required: true },
+    // PluginTraffic::pluginVersions() rows, over the whole retained log.
+    pluginVersions: { type: Array, required: true },
+    retentionDays: { type: Number, required: true },
     // Resource collection: { data, links, meta }.
     flagged: { type: Object, required: true },
 });
@@ -55,6 +58,12 @@ const topUserColumns = [
     { key: 'error_rate', label: 'Errors', align: 'right' },
     { key: 'throttled', label: '429s', format: 'number', align: 'right' },
     { key: 'hashes', label: 'Hashes', format: 'number', align: 'right' },
+];
+
+const pluginVersionColumns = [
+    { key: 'version', label: 'Plugin version' },
+    { key: 'requests', label: 'Requests', format: 'number', align: 'right' },
+    { key: 'users', label: 'Users', format: 'number', align: 'right' },
 ];
 </script>
 
@@ -129,6 +138,20 @@ const topUserColumns = [
                         <span :class="value >= 0.25 ? 'text-error font-semibold' : ''">{{ formatPercent(value) }}</span>
                     </template>
                     <template #empty>No signed-in plugin traffic in this window.</template>
+                </DataTable>
+            </section>
+
+            <section>
+                <h2 class="mb-1 text-lg font-semibold">Plugin versions</h2>
+                <p class="mb-3 text-sm text-base-content/70">
+                    Over the last {{ retentionDays }} days, whatever the window. "unknown" is a plugin older than the version headers.
+                </p>
+                <DataTable :columns="pluginVersionColumns" :rows="pluginVersions" row-key="version">
+                    <template #cell-version="{ value }">
+                        <code v-if="value !== 'unknown'" class="text-xs">{{ value }}</code>
+                        <span v-else class="text-base-content/70">unknown</span>
+                    </template>
+                    <template #empty>No plugin requests logged yet.</template>
                 </DataTable>
             </section>
 

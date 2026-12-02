@@ -1,5 +1,6 @@
 <script setup>
 import { Head } from '@inertiajs/vue3';
+import LegalFooter from '@/Components/Display/LegalFooter.vue';
 import AuthenticationCardLogo from '@/Components/Auth/AuthenticationCardLogo.vue';
 
 defineProps({
@@ -21,6 +22,8 @@ defineProps({
                     class="w-full sm:max-w-2xl mt-6 p-6 bg-base-100 border border-base-300 shadow-md overflow-hidden sm:rounded-lg prose prose-headings:text-base-content prose-p:text-base-content/70 prose-li:text-base-content/70 prose-blockquote:text-base-content/70 prose-strong:text-base-content prose-a:text-primary"
                     v-html="terms"
                 />
+
+                <LegalFooter />
             </div>
         </div>
     </div>

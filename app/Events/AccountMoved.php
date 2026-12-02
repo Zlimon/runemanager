@@ -28,7 +28,7 @@ class AccountMoved implements ShouldBroadcastNow
      */
     public function broadcastOn(): array
     {
-        return [new PrivateChannel('map')];
+        return [$this->account->presenceChannel()];
     }
 
     public function broadcastAs(): string

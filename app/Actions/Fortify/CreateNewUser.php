@@ -40,11 +40,13 @@ class CreateNewUser implements CreatesNewUsers
             'account_id' => $rosterRequired
                 ? ['required', 'integer', Rule::exists('accounts', 'id')->whereNull('user_id')]
                 : ['nullable'],
+            'age_confirmed' => ['accepted'],
             'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature() ? ['accepted', 'required'] : '',
         ], [
             'account_id.required' => 'Select the account you own to register.',
             'account_id.exists' => 'That account is unavailable — it may already be claimed.',
             'icon_id.required' => 'Pick an icon.',
+            'age_confirmed.accepted' => 'You must be at least 13 years old to register.',
         ])->validate();
 
         return DB::transaction(function () use ($input, $rosterRequired) {

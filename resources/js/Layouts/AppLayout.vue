@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import Banner from '@/Layouts/Partials/Banner.vue';
+import LegalFooter from '@/Components/Display/LegalFooter.vue';
 import ResponsiveNavLink from '@/Layouts/Partials/ResponsiveNavLink.vue';
 import HiscoresMenu from '@/Layouts/Partials/HiscoresMenu.vue';
 import NavDropdown from '@/Layouts/Partials/NavDropdown.vue';
@@ -148,6 +149,8 @@ const logout = () => {
             <main>
                 <slot/>
             </main>
+
+            <LegalFooter />
         </div>
     </div>
 </template>

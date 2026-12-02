@@ -41,7 +41,7 @@ it('stores the obj + mtl pair and stamps the account', function () {
     Sanctum::actingAs($user);
 
     $response = $this->post('/api/plugin/avatar', [
-        'model' => UploadedFile::fake()->createWithContent('player-808-0.obj', "o player\nv 0 0 0\n"),
+        'model' => UploadedFile::fake()->createWithContent('player-808-0.obj', "o player\nv 0 0 0\nf 1 1 1\n"),
         'material' => UploadedFile::fake()->createWithContent('player-808-0.mtl', "newmtl c0\nKd 1 0 0\n"),
     ], avatarHeaders())->assertSuccessful();
 
@@ -63,7 +63,7 @@ it('broadcasts AccountDataUpdated(avatar) so an open profile reloads the model',
     Sanctum::actingAs(avatarUser());
 
     $this->post('/api/plugin/avatar', [
-        'model' => UploadedFile::fake()->createWithContent('player-808-0.obj', "o player\nv 0 0 0\n"),
+        'model' => UploadedFile::fake()->createWithContent('player-808-0.obj', "o player\nv 0 0 0\nf 1 1 1\n"),
     ], avatarHeaders())->assertSuccessful();
 
     $account = Account::firstOrFail();
@@ -77,9 +77,9 @@ it('stores the opponent model when fighting and exposes it on the payload', func
     Sanctum::actingAs(avatarUser());
 
     $this->post('/api/plugin/avatar', [
-        'model' => UploadedFile::fake()->createWithContent('player.obj', "v 0 0 0\n"),
+        'model' => UploadedFile::fake()->createWithContent('player.obj', "v 0 0 0\nf 1 1 1\n"),
         'material' => UploadedFile::fake()->createWithContent('player.mtl', "newmtl c0\n"),
-        'npc_model' => UploadedFile::fake()->createWithContent('npc.obj', "v 1 0 0\n"),
+        'npc_model' => UploadedFile::fake()->createWithContent('npc.obj', "v 1 0 0\nf 1 1 1\n"),
         'npc_material' => UploadedFile::fake()->createWithContent('npc.mtl', "newmtl n0\n"),
     ], avatarHeaders())->assertSuccessful();
 
@@ -97,8 +97,8 @@ it('clears a stale opponent model when the next push has none', function () {
     Sanctum::actingAs(avatarUser());
 
     $this->post('/api/plugin/avatar', [
-        'model' => UploadedFile::fake()->createWithContent('player.obj', "v 0 0 0\n"),
-        'npc_model' => UploadedFile::fake()->createWithContent('npc.obj', "v 1 0 0\n"),
+        'model' => UploadedFile::fake()->createWithContent('player.obj', "v 0 0 0\nf 1 1 1\n"),
+        'npc_model' => UploadedFile::fake()->createWithContent('npc.obj', "v 1 0 0\nf 1 1 1\n"),
     ], avatarHeaders())->assertSuccessful();
 
     $account = Account::firstOrFail();
@@ -107,7 +107,7 @@ it('clears a stale opponent model when the next push has none', function () {
 
     // Stopped fighting — next push omits the NPC.
     $this->post('/api/plugin/avatar', [
-        'model' => UploadedFile::fake()->createWithContent('player.obj', "v 0 0 0\n"),
+        'model' => UploadedFile::fake()->createWithContent('player.obj', "v 0 0 0\nf 1 1 1\n"),
     ], avatarHeaders())->assertSuccessful();
 
     $second = $account->fresh()->avatar_directory;
@@ -123,7 +123,7 @@ it('accepts a model with no material and clears any stale material', function ()
 
     // First push includes a material.
     $this->post('/api/plugin/avatar', [
-        'model' => UploadedFile::fake()->createWithContent('a.obj', "v 0 0 0\n"),
+        'model' => UploadedFile::fake()->createWithContent('a.obj', "v 0 0 0\nf 1 1 1\n"),
         'material' => UploadedFile::fake()->createWithContent('a.mtl', "newmtl c0\n"),
     ], avatarHeaders())->assertSuccessful();
 
@@ -132,7 +132,7 @@ it('accepts a model with no material and clears any stale material', function ()
 
     // Second push drops the material — the stale one must be removed.
     $this->post('/api/plugin/avatar', [
-        'model' => UploadedFile::fake()->createWithContent('b.obj', "v 1 1 1\n"),
+        'model' => UploadedFile::fake()->createWithContent('b.obj', "v 1 1 1\nf 1 1 1\n"),
     ], avatarHeaders())->assertSuccessful();
 
     $directory = $account->fresh()->avatar_directory;
@@ -155,11 +155,66 @@ it('rejects a material that is not an mtl file', function () {
     Sanctum::actingAs(avatarUser());
 
     $this->post('/api/plugin/avatar', [
-        'model' => UploadedFile::fake()->createWithContent('avatar.obj', "v 0 0 0\n"),
+        'model' => UploadedFile::fake()->createWithContent('avatar.obj', "v 0 0 0\nf 1 1 1\n"),
         'material' => UploadedFile::fake()->createWithContent('avatar.png', 'nope'),
     ], avatarHeaders())
         ->assertStatus(422)
         ->assertJsonValidationErrors(['material']);
+});
+
+it('rejects a binary file posing as an obj', function () {
+    Sanctum::actingAs(avatarUser());
+
+    $this->post('/api/plugin/avatar', [
+        'model' => UploadedFile::fake()->createWithContent('avatar.obj', "v 0 0 0\nf 1 1 1\n\0\x89PNG"),
+        'material' => UploadedFile::fake()->createWithContent('avatar.mtl', "newmtl c0\n\0"),
+    ], avatarHeaders())
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['model', 'material']);
+});
+
+it('rejects an obj with no vertex or face data', function () {
+    Sanctum::actingAs(avatarUser());
+
+    $this->post('/api/plugin/avatar', [
+        'model' => UploadedFile::fake()->createWithContent('avatar.obj', "hello world\n"),
+        'npc_model' => UploadedFile::fake()->createWithContent('npc.obj', "v 0 0 0\n"),
+    ], avatarHeaders())
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['model', 'npc_model']);
+});
+
+it('rejects markup hidden in an obj or mtl', function () {
+    Sanctum::actingAs(avatarUser());
+
+    $this->post('/api/plugin/avatar', [
+        'model' => UploadedFile::fake()->createWithContent('avatar.obj', "v 0 0 0\nf 1 1 1\n<script>alert(1)</script>\n"),
+        'material' => UploadedFile::fake()->createWithContent('avatar.mtl', "newmtl c0\n<!DOCTYPE html>\n"),
+        'npc_model' => UploadedFile::fake()->createWithContent('npc.obj', "v 0 0 0\nf 1 1 1\n</svg>\n"),
+    ], avatarHeaders())
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['model', 'material', 'npc_model']);
+});
+
+it('rejects an mtl with no material definition', function () {
+    Sanctum::actingAs(avatarUser());
+
+    $this->post('/api/plugin/avatar', [
+        'model' => UploadedFile::fake()->createWithContent('avatar.obj', "v 0 0 0\nf 1 1 1\n"),
+        'material' => UploadedFile::fake()->createWithContent('avatar.mtl', "Kd 1 0 0\n"),
+    ], avatarHeaders())
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['material']);
+});
+
+it('rejects an obj over the size cap', function () {
+    Sanctum::actingAs(avatarUser());
+
+    $this->post('/api/plugin/avatar', [
+        'model' => UploadedFile::fake()->create('avatar.obj', 4097),
+    ], avatarHeaders())
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['model']);
 });
 
 it('rejects an upload with no model file', function () {
@@ -172,7 +227,7 @@ it('rejects an upload with no model file', function () {
 
 it('requires authentication', function () {
     $this->post('/api/plugin/avatar', [
-        'model' => UploadedFile::fake()->createWithContent('avatar.obj', "v 0 0 0\n"),
+        'model' => UploadedFile::fake()->createWithContent('avatar.obj', "v 0 0 0\nf 1 1 1\n"),
     ], ['Accept' => 'application/json'])->assertUnauthorized();
 });
 
@@ -180,7 +235,7 @@ it('requires the account headers', function () {
     Sanctum::actingAs(avatarUser());
 
     $this->post('/api/plugin/avatar', [
-        'model' => UploadedFile::fake()->createWithContent('avatar.obj', "v 0 0 0\n"),
+        'model' => UploadedFile::fake()->createWithContent('avatar.obj', "v 0 0 0\nf 1 1 1\n"),
     ], ['Accept' => 'application/json'])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['X-Account-Hash', 'X-Account-Username']);
@@ -195,7 +250,7 @@ it('removes a legacy account-id folder and its stale opponent model on the next 
 
     app(StoreAvatar::class)->store(
         $account,
-        UploadedFile::fake()->createWithContent('player.obj', "v 0 0 0\n"),
+        UploadedFile::fake()->createWithContent('player.obj', "v 0 0 0\nf 1 1 1\n"),
         null,
         null,
         null,
@@ -213,9 +268,9 @@ it('stores the NPC model without a material when none arrives', function () {
 
     app(StoreAvatar::class)->store(
         $account,
-        UploadedFile::fake()->createWithContent('player.obj', "v 0 0 0\n"),
+        UploadedFile::fake()->createWithContent('player.obj', "v 0 0 0\nf 1 1 1\n"),
         null,
-        UploadedFile::fake()->createWithContent('npc.obj', "v 1 0 0\n"),
+        UploadedFile::fake()->createWithContent('npc.obj', "v 1 0 0\nf 1 1 1\n"),
         null,
     );
 
@@ -258,7 +313,7 @@ it('deletes the avatar when an account is removed or the instance is reset', fun
     $kept = Account::factory()->create();
 
     foreach ([$removed, $kept] as $account) {
-        app(StoreAvatar::class)->store($account, UploadedFile::fake()->createWithContent('p.obj', "v 0 0 0\n"), null, null, null);
+        app(StoreAvatar::class)->store($account, UploadedFile::fake()->createWithContent('p.obj', "v 0 0 0\nf 1 1 1\n"), null, null, null);
     }
 
     $removedDirectory = $removed->fresh()->avatar_directory;

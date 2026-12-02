@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureInstanceConfigured;
+use App\Http\Middleware\EnsurePluginCompatible;
 use App\Http\Middleware\EnsureUserIsNotSuspended;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LimitPluginRequestsByIp;
@@ -11,6 +12,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -31,13 +33,20 @@ return Application::configure(basePath: dirname(__DIR__))
             // instance is configured (covers public pages too, e.g. /feed).
             EnsureInstanceConfigured::class,
         ]);
+        // Which proxies to trust is config (runemanager.trusted_proxies, applied
+        // in AppServiceProvider); config isn't loaded yet when this runs.
+        $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR
+            | Request::HEADER_X_FORWARDED_HOST
+            | Request::HEADER_X_FORWARDED_PORT
+            | Request::HEADER_X_FORWARDED_PROTO);
         $middleware->statefulApi();
         // Refuse a suspended user's still-valid token on every API route.
         $middleware->api(append: [EnsureUserIsNotSuspended::class.':sanctum']);
         // Record every plugin API request's metadata (first, so it sees every
         // failure below it, the IP ceiling's 429s included) for the admin
-        // traffic monitor, then cap each IP before any token lookup.
-        $middleware->api(prepend: [LogPluginRequest::class, LimitPluginRequestsByIp::class]);
+        // traffic monitor, then cap each IP before any token lookup, then
+        // refuse (426) a plugin outside the version contract before any work.
+        $middleware->api(prepend: [LogPluginRequest::class, LimitPluginRequestsByIp::class, EnsurePluginCompatible::class]);
         // Run the per-route `throttle:plugin-*` limits before the plugin's
         // account resolution, whose claim and auto-provision paths write to
         // the database: a throttled request must not create or claim anything.

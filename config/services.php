@@ -45,7 +45,7 @@ return [
     'wiseoldman' => [
         'url' => env('WOM_API_URL', 'https://api.wiseoldman.net/v2'),
         'api_key' => env('WOM_API_KEY'),
-        'user_agent' => env('WOM_USER_AGENT', 'RuneManager (+https://runemanager.com)'),
+        'user_agent' => env('WOM_USER_AGENT', 'RuneManager (+https://'.(parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST) ?: 'localhost').')'),
     ],
 
     // Official OSRS Group Ironman group page — used to validate a group name at

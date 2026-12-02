@@ -1,126 +1,167 @@
-# RuneManager for Old School RuneScape
-**Welcome to RuneManager!**
+# RuneManager
 
-RuneManager is a CMS developed for clans in Old School RuneScape. With RuneManager will you as a member of a clan have the possibility to communicate with each other in a more engaging and interactive way. By offering different content for each clan members outside the game such as news posting, events in-game, competeties, socializing and much more will you with RuneManager have a more complete feeling of being a member of clan outside the game!
+RuneManager is a self-hostable website for Old School RuneScape players, clans and Group Ironman teams. A RuneLite plugin pushes in-game data to your instance, and the site turns it into profiles, hiscores, a live activity feed, a live map, loot logs, a calendar, news posts and announcements.
 
-**RuneManager is available to test on a [live demo](https://runemanager.habski.me)!**
-[![N|Solid](https://i.imgur.com/Y0TKY30.png)](https://runemanager.habski.me)
+An instance runs in exactly one mode, chosen in Settings -> General (switching mode wipes all account data):
 
-## What is the point of this?
-Why RuneManager? As a veteran of RuneScape I feel the social aspect of the game is important, and with that we have the in-game clans to gather a small community for your own. With a clan you have a structured way to have a group of people together in-game, and this is now even easier outside the game thanks to different medias such as Discord. However, there are not really any way to still have a communication with integrated elements in the game. By this I mean having a structured way to host events for your clan, notifying your clan with important updates or even have a way to see each other’s statistics without having to manually look them up.
+- **CLAN**: members claim accounts from the clan roster.
+- **GROUP**: a Group Ironman team, including the shared group bank.
+- **CASUAL**: any player can connect their own account.
 
-RuneManager resolves this. As there is a lack of open-source applications for clan owners in RuneScape, I want to fill this gap and bring the possibility for every clans in RuneScape to provide such content. With RuneManager will you as a clan owner have a structured way of providing content such as these to your clan. By having a list of different features you will be able to integrate your clan members even more with each other outside the game.
+Data flows one way: the RuneLite plugin (separate repository, "RuneManager" on the Plugin Hub) logs in to your website and pushes snapshots and events. The site itself only pulls the official OSRS hiscores and the collection log (TempleOSRS). Feed events reach browsers in real time over Laravel Reverb.
 
-# Main features
-## News posting
-Want to update your clan members on something? Do it by publishin a news post on your RuneManager application! This is an easy way for everyone to get the same update so there won't be any confusion. News posts also has a integrated comment system so people can discuss whatever that has been posted.
+## Requirements
 
-## Task system
-RuneManger delivers a unique way of assigning different tasks in-game in a shape of a task system. The task system will bring a competitive aspect for the clan to compete against each other in order to obtain different perks within the clan where rewards are based on points. The points are differentiated after how difficult the task is, and  will have its own seperate hiscores for the clan members to compete against each other.
+- A Linux host with Docker and Docker Compose v2 (about 1 GB RAM free for the four containers).
+- A domain name and a TLS reverse proxy (Caddy, nginx, Traefik, a cloud load balancer). The app container speaks plain HTTP only.
+- An SMTP account for password resets and email verification (recommended).
 
-Examples on tasks are:
+## Quick start (production, Docker)
 
-"Get 1 Angler piece"
+The stack in `compose.prod.yml` runs the app (web server, queue worker, scheduler and Reverb in one container), PostgreSQL, two MongoDB instances (player snapshots, and the read-only game data catalogue) and a one-shot job that seeds the catalogue.
 
-"Get 5 uniques from medium clues"
+1. Clone and configure:
 
-"Complete the Ardougne Hard Diary"
+   ```sh
+   git clone https://github.com/zlimon/runemanager.git
+   cd runemanager
+   cp .env.production.example .env
+   ```
 
-For this to work clan members must install a RuneLite plugin created for this purpose. This plugin is another project related to RuneManager, and will be worked on when RuneManager is complete. Currently, the task system is purely individually so there are no hiscores yet and users of the application are free to assign and complete as many tasks as they wish.
+2. Build the image, then generate the application key and paste it into `APP_KEY`. Keep it forever; changing it logs everyone out and breaks encrypted data.
 
-## Calendar & Events planning
-With the calendar, clan owners (and administrators) on RuneManager are able to provide clan members an easy way to inform and schedule when something clan related is about to happen. This calendar is synchronized with the clan events and follows the in-game time.
+   ```sh
+   docker compose -f compose.prod.yml build app
+   docker run --rm runemanager:local php artisan key:generate --show
+   ```
 
-## Leaderboards
-RuneManager allows clan members to show off their accomplishments. With the RuneLite plugin, clan members are able to show off their rare drops, milestones and much more that will be added later.
+3. Edit `.env` and set at least:
+   - `APP_URL` (public URL with scheme, no trailing slash), `APP_KEY`
+   - `DB_PASSWORD`, `MONGODB_PASSWORD`, `MONGODB_STATIC_PASSWORD` (letters and digits only; they are placed into connection URIs)
+   - `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET` (random strings, e.g. `openssl rand -hex 16`)
+   - `MAIL_*` and `MAIL_FROM_ADDRESS`
 
-### Completed and fully functional
- - User registration & OSRS account linking
- - News
- - Hiscores (automatic scheduled updating)
- - (Simplified) Task system
+4. Start the stack. The first start seeds the game data catalogue (the `gamedata-seed` service) before the app starts, and the app runs database migrations on boot.
 
-### Planned and WIP features
-- [ ] Admin panel
-    - [X] Users (profiles)
-    - [X] Members (Linked OSRS accounts)
-        - [X] Preregistration of accounts
-        - [X] Edit (Transfer ownership)
-    - [X] News
-    - [ ] Events
-    - [ ] Task system (administration)
-    - [ ] Ranks and permissions system
-    - [ ] Ban and user deletion system
-    - [ ] Mail system(?)
-- [ ] Calendar (for in-game events)
-- [ ] Task leaderboards
-- [ ] Data grabbing system (Runelite plugin)
-    - [ ] Loot
-    - [ ] Achievements
-    - [ ] Integration with task system
-- [ ] Customizable application design
-- [X] Discord widget
+   ```sh
+   docker compose -f compose.prod.yml up -d
+   ```
 
-**Todos for the future**
- - [ ] Integrate Ironman hiscores
-    - [ ] Integration with Group Ironman when released
+5. Create the Owner account and initial settings (the password is generated and printed once if you omit `--owner-password`):
 
-# Quick Installation
-If you are already familiar with Laravel and setting up a Laravel application with Nginx or Apache, just follow these instructions.
-If not, visit our [wiki](https://github.com/Zlimon/RuneManager-OSRS/wiki/Installing-RuneManager-(Linux)-(MySQL)-(Nginx)) for clear instructions on how to install everything you need!
+   ```sh
+   docker compose -f compose.prod.yml exec app php artisan instance:bootstrap \
+       --owner-email=you@example.com --mode=clan --name="My Clan"
+   ```
 
-To have scheduled actions such as hiscore synchronization, it is recommended to host RuneManager with Linux
+   `--mode` is `clan`, `group` or `casual` (default `casual`); `--name` is ignored in casual mode. The command is idempotent.
 
-## Linux
-1. Create a folder and give your current user ownership of it.
+6. Put a TLS reverse proxy in front. Forward everything to the app's port (`APP_HTTP_PORT`, default 8000), including the WebSocket path `/app`, which the container routes to Reverb itself so the browser uses the same host as the site. The port is bound to `127.0.0.1` by default (`APP_BIND`), so the proxy must run on the same host; if it runs elsewhere set `APP_BIND=0.0.0.0`, firewall the port to the proxy and narrow `TRUSTED_PROXIES` to its address. Set `SESSION_SECURE_COOKIE=true` (already in the example) since you serve over HTTPS. Example Caddyfile:
+
+   ```
+   runemanager.example.com {
+       reverse_proxy 127.0.0.1:8000
+   }
+   ```
+
+   Caddy proxies WebSocket upgrades automatically. With nginx, add `proxy_set_header Upgrade $http_upgrade;`, `proxy_set_header Connection "upgrade";` and `proxy_http_version 1.1;`, and send `X-Forwarded-Proto`/`Host` headers.
+
+7. Log in at `/login`, then finish setup in Settings -> General (mode, names, operator contact email, default resource pack, hiscore refresh cadence).
+
+A pre-built image can be used instead of building: set `RUNEMANAGER_IMAGE` in `.env`. An optional Redis service is available with `--profile redis` (then set `QUEUE_CONNECTION`/`CACHE_STORE=redis` and `REDIS_HOST=redis`); the default uses the database for queue, cache and sessions.
+
+## Connecting the RuneLite plugin
+
+1. In RuneLite's Plugin Hub, install **RuneManager**.
+2. Open the plugin settings. Under **Connection**, set **Base URL** (config key `baseUrl`) to your site, e.g. `https://runemanager.example.com` (no trailing slash).
+3. Under **Credentials**, enter your RuneManager email and password. They are used once to obtain an API token; you can clear the password afterwards.
+4. Choose what to sync under **Data sync**; everything except screenshots, theme sync and location sharing is on by default.
+
+Plugin source and a list of the data it sends: https://github.com/zlimon/runemanager-plugin
+
+## Plugin compatibility
+
+One plugin build talks to many sites on different versions, and players update the plugin late, so compatibility has to hold both ways.
+
+- The plugin sends `X-RuneManager-Plugin` (its version, `x.y.z`) and `X-RuneManager-Protocol` (an integer, bumped only for breaking payload changes) on every request. 1.0.0 is the baseline: a request without both headers, or with an invalid one, is refused like an outdated plugin.
+- `GET /api/plugin/meta` (no login, cached 5 minutes) tells the plugin this site's version (`APP_VERSION`), the protocol range it accepts, `min_plugin_version`, `recommended_plugin_version`, the instance mode and which data it accepts (`features`). The plugin skips anything the site does not list.
+- Every other `/api/*` route answers **426 Upgrade Required** when a version header is missing or invalid, when the protocol is outside the accepted range, or when the plugin's version is below `PLUGIN_MIN_VERSION` (default `1.0.0`). The `Upgrade-Required-Reason` header says whether the plugin (`plugin_outdated`) or the site (`server_outdated`) is behind.
+- Settings → Plugin traffic breaks the logged requests down by plugin version, so you can see who still runs an old one.
+
+Release order for a change to what the plugin sends:
+
+1. The site ships an additive change (new optional fields or a new endpoint).
+2. Managed sites are upgraded.
+3. The plugin release is published.
+4. Plugin Hub approves it.
+5. Wait at least 2 plugin releases **and** 30 days.
+6. Only then remove the old shape (raise the protocol minimum in code, or `PLUGIN_MIN_VERSION`).
+
+## Configuration reference
+
+Set in `.env` (see `.env.production.example` for the full list). Instance-wide behaviour such as mode, names and the hiscore refresh cadence is configured in the admin UI (Settings), not in `.env`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `APP_URL` | | Public URL; Reverb browser settings default from it |
+| `RUN_MIGRATIONS` | `true` | Run `migrate --force` on container start |
+| `EMAIL_VERIFICATION` | `false` | Require verified email to use the site and plugin. Set `true` once `MAIL_*` works; run `php artisan users:mark-verified` first if people already registered |
+| `ITEMS_SYNC` | `true` | Register the weekly `items:sync` job; set `false` to skip it |
+| `SCHEDULE_OFFSET_MINUTES` | `0` | Shift fixed-time scheduled jobs by 0-59 minutes |
+| `REVERB_CLIENT_HOST` / `_PORT` / `_SCHEME` | from `APP_URL` | Where browsers reach the WebSocket |
+| `REVERB_ALLOWED_ORIGINS` | `APP_URL` host | Comma-separated hosts (wildcards allowed) allowed to open a socket; add `www.` or alias hosts here if people reach the site on them |
+| `APP_VERSION` | the image's version, else `dev` | Release reported to the plugin. An image built with `--build-arg APP_VERSION=x.y.z` reports that; a non-Docker deploy sets it here or writes a `VERSION` file at the app root (e.g. `git describe --tags > VERSION`) |
+| `PLUGIN_MIN_VERSION` | unset | Refuse (426) plugins that report a lower version; see [Plugin compatibility](#plugin-compatibility) |
+| `PLUGIN_RECOMMENDED_VERSION` | unset | Plugins below it show players an "update recommended" notice; never enforced |
+| `TRUSTED_PROXIES` | `*` in compose | Proxies whose `X-Forwarded-*` headers are trusted; safe with the loopback bind |
+| `SESSION_SECURE_COOKIE` | `true` in the example | Send session cookies over HTTPS only |
+| `WOM_API_URL` | `https://api.wiseoldman.net/v2` | Wise Old Man API |
+| `WOM_API_KEY` | empty | Optional; raises the rate limit |
+| `WOM_USER_AGENT` | derived from `APP_URL` | User agent sent to Wise Old Man |
+| `APP_HTTP_PORT` | `8000` | Host port the app container listens on |
+| `APP_BIND` | `127.0.0.1` | Host interface that port is bound to |
+| `RUNEMANAGER_IMAGE` | `runemanager:local` | Image to run |
+
+## Updating
+
+1. Back up first (see below).
+2. Pull the new code (`git pull`) or set `RUNEMANAGER_IMAGE` to the new tag.
+3. `docker compose -f compose.prod.yml up -d --build`
+
+Migrations, route/config caching and resource-pack CSS refresh run automatically when the app container starts.
+
+## Backups
+
+Back up PostgreSQL, the player MongoDB, and the two app volumes. The game data catalogue (`mongodb-static`) can be re-seeded and needs no backup. Keep `.env`, especially `APP_KEY`.
+
 ```sh
-sudo mkdir -p /var/www/html/runemanager
-sudo chown $USER:$USER /var/www/html/runemanager
-```
-2. Clone RuneManager via Git to the newly created folder.
-```sh
-cd /var/www/html/runemanager
-git clone https://github.com/Zlimon/RuneManager-OSRS.git .
-```
-3. Next, install the RuneManager dependencies with Composer and clean up the installation files.
-```sh
-composer install
-php artisan clear-compiled
-```
-4. Copy the .env-example file into a file named .env, and edit the .env file with your favourite editor and set the environment variables.
-5. Generate an encryption key and create a symbolic link to the storage folder (this is where newspost images are stored).
-```sh
-php artisan key:generate
-php artisan storage:link
-```
-6. Populate the database with the necassery tables and relations.
-```sh
-php artisan migrate:fresh
-```
-7. Create a crontab job schedule so the hiscores on the website are regularly updated.
-```sh
-crontab -e
-* * * * * php /var/www/runemanager/artisan schedule:run
-```
-8. Change the group ownership of the storage and bootstrap/cache directories to www-data, and then recursively grant all permissions, including write and execute, to the group.
-```sh
-sudo chgrp -R www-data storage bootstrap/cache
-sudo chmod -R ug+rwx storage bootstrap/cache
+docker compose -f compose.prod.yml exec -T pgsql sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > runemanager.sql
+docker compose -f compose.prod.yml exec -T mongodb sh -c 'mongodump -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive' > mongodb.archive
 ```
 
-# Getting started
-The first thing to do when RuneManager is properly set up is to create a Super Administrator account. Before making the application public you should register your own account and assign it the Super Administrator role. Do this by registering the account you want to be "Super Admin". The first account that is registered on the website is automatically assigned the Super Administrator role. If you want to change that you can do it in the Admin panel.
+Volumes `app-storage` (uploads such as avatars and screenshots) and `resource-packs` (installed packs; re-downloadable) are named Docker volumes, prefixed with the Compose project name; copy them with any volume backup method.
 
-Then you should put a default image for newsposts. You can do it by placing a png image called default in the storage/image folder. This image is used for news post without any given image.
+## Development
 
-That's it!
+Development uses Laravel Sail (`docker-compose.yml`):
 
-### Tech
-RuneManager uses two open source projects to work properly:
-* [spatie/laravel-permission](https://github.com/spatie/laravel-permission) - Associate users with roles and permissions
-* [unisharp/laravel-ckeditor](https://github.com/UniSharp/laravel-ckeditor) - This is a fork from the official CKEditor branch (standard edition), wrapped into the Laravel package.
+```sh
+./vendor/bin/sail up -d
+./vendor/bin/sail artisan test --compact
+./vendor/bin/sail npm run dev
+```
 
-### License
-RuneManager is licensed under the MIT License. [See the license header in the respective file to be sure](https://github.com/Zlimon/RuneManager-OSRS/blob/master/LICENSE).
+Feature tests run on in-memory SQLite and a separate MongoDB test database.
 
-Reason for this is the different dependencies RuneManager uses, also including assets such as skill icons and images that are intellectual property and copyrighted by Jagex. This means RuneManager will only provide content that are limited within this license, and always ensures these assets are owned by Jagex.
+## Privacy and legal notes
+
+- If you run a public instance, you are the data controller for the personal data of your users (emails, OSRS account data, IP addresses). Review the privacy policy and terms of service templates (`resources/markdown/policy.md` and `terms.md`) and adapt them to your jurisdiction, and set the **Operator contact email** in Settings -> General so users know whom to contact.
+- RuneManager is a fan project and is not endorsed by or affiliated with Jagex, RuneLite or Wise Old Man. Jagex Fan Content Policy notice, as used in the bundled terms:
+
+  > The site is a fan project. Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. This content is not endorsed by or affiliated with Jagex. "Old School RuneScape" and "RuneScape" are trademarks of Jagex Limited.
+
+  If you deploy publicly, check the current Fan Content Policy yourself, in particular its restrictions on monetisation.
+
+## License
+
+AGPL-3.0-only, see `LICENSE`. If you run a modified version as a network service, you must offer its complete source code, including your changes, to the users of that service.

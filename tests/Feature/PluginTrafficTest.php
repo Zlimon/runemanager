@@ -95,6 +95,38 @@ it('logs the metadata of a successful push without its body', function () {
         ->and(array_keys($log->getAttributes()))->not->toContain('inventory', 'body', 'payload', 'content');
 });
 
+it('logs the plugin version and protocol headers, null when missing', function () {
+    $this->getJson('/api/plugin/meta', ['X-RuneManager-Plugin' => '1.4.0', 'X-RuneManager-Protocol' => '1'])->assertOk();
+    $this->flushHeaders();
+    $this->getJson('/api/plugin/meta')->assertOk();
+
+    [$withHeaders, $headerless] = PluginRequest::query()->orderBy('_id')->get()->all();
+
+    expect($withHeaders->plugin_version)->toBe('1.4.0')
+        ->and($withHeaders->plugin_protocol)->toBe(1)
+        ->and($withHeaders->route)->toBe('api.plugin.meta')
+        ->and($headerless->plugin_version)->toBeNull()
+        ->and($headerless->plugin_protocol)->toBeNull();
+});
+
+it('logs and flags a request refused as too old', function () {
+    config(['runemanager.plugin.min_version' => '2.0.0']);
+
+    $this->putJson('/api/plugin/heartbeat', [], trafficHeaders() + ['X-RuneManager-Plugin' => '1.0.0'])->assertStatus(426);
+
+    $log = PluginRequest::query()->sole();
+
+    expect($log->status)->toBe(426)
+        ->and($log->plugin_version)->toBe('1.0.0')
+        ->and($log->flags)->toBe([LogPluginRequest::FLAG_UPGRADE_REQUIRED]);
+});
+
+it('keeps only the start of an overlong plugin version header', function () {
+    $this->getJson('/api/plugin/meta', ['X-RuneManager-Plugin' => str_repeat('9', 300)])->assertOk();
+
+    expect(PluginRequest::query()->sole()->plugin_version)->toBe(str_repeat('9', LogPluginRequest::PLUGIN_VERSION_LENGTH));
+});
+
 it('logs login attempts with a known email but never the password', function () {
     $user = trafficUser('login@test.local');
 
@@ -142,6 +174,8 @@ it('takes the body size from Content-Length without reading the body', function 
         'HTTP_ACCEPT' => 'application/json',
         'HTTP_X_ACCOUNT_HASH' => 'hash-traffic',
         'HTTP_X_ACCOUNT_USERNAME' => 'Zlimon',
+        'HTTP_X_RUNEMANAGER_PLUGIN' => '1.0.0',
+        'HTTP_X_RUNEMANAGER_PROTOCOL' => '1',
     ])->assertSuccessful();
 
     expect(PluginRequest::query()->sole()->request_bytes)->toBe(12345);
@@ -363,6 +397,38 @@ it('aggregates totals, routes, users and flags over a window', function () {
         ->and($feed->items()[0])->toMatchArray(['user_name' => 'Traffic User', 'status' => 429, 'flags' => ['throttled']]);
 });
 
+it('breaks the retained log down by normalized plugin version', function () {
+    trafficLog(['user_id' => 1, 'plugin_version' => '1.4.0']);
+    trafficLog(['user_id' => 1, 'plugin_version' => 'v1.4.0']);
+    trafficLog(['user_id' => 2, 'plugin_version' => '01.4.0-rc.1']);
+    trafficLog(['user_id' => null, 'plugin_version' => '1.4.0']);
+    // Outside every page window, still inside retention.
+    trafficLog(['user_id' => 3, 'plugin_version' => '1.3.0', 'minutes_ago' => 60 * 24 * 10]);
+    trafficLog(['user_id' => 1]);
+    trafficLog(['user_id' => null, 'plugin_version' => null]);
+    trafficLog(['user_id' => null, 'plugin_version' => '<script>']);
+    trafficLog(['user_id' => 4, 'plugin_version' => 'latest']);
+
+    expect(app(PluginTraffic::class)->pluginVersions())->toBe([
+        ['version' => '1.4.0', 'requests' => 4, 'users' => 2],
+        ['version' => 'invalid', 'requests' => 2, 'users' => 1],
+        ['version' => 'unknown', 'requests' => 2, 'users' => 1],
+        ['version' => '1.3.0', 'requests' => 1, 'users' => 1],
+    ]);
+});
+
+it('caps the plugin version breakdown at its busiest rows', function () {
+    foreach (range(1, PluginTraffic::PLUGIN_VERSIONS_SHOWN + 5) as $patch) {
+        trafficLog(['plugin_version' => "9.9.{$patch}"]);
+    }
+    trafficLog(['plugin_version' => '9.9.1']);
+
+    $rows = app(PluginTraffic::class)->pluginVersions();
+
+    expect($rows)->toHaveCount(PluginTraffic::PLUGIN_VERSIONS_SHOWN)
+        ->and($rows[0])->toBe(['version' => '9.9.1', 'requests' => 2, 'users' => 0]);
+});
+
 it('lists suspicious users and anonymous IPs with their reasons', function () {
     $hijacker = trafficUser('hijack@test.local');
     $sharer = trafficUser('share@test.local');
@@ -433,6 +499,8 @@ it('shows the traffic monitor to instance managers', function () {
             ->has('routes', 1)
             ->has('topUsers', 1)
             ->has('suspicious', 1)
+            ->where('pluginVersions', [['version' => 'unknown', 'requests' => PluginTraffic::MIN_FLAGGED_EVENTS, 'users' => 1]])
+            ->where('retentionDays', PrunePluginRequests::RETENTION_DAYS)
             ->has('flagged.data', PluginTraffic::MIN_FLAGGED_EVENTS));
 
     $this->actingAs($admin)->get(route('admin.traffic', ['window' => 'forever', 'flag' => 'nonsense']))

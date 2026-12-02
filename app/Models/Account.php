@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AccountTypesEnum;
 use App\Services\Screenshots\DeleteScreenshots;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -276,7 +277,7 @@ class Account extends Model
      */
     public function livePositionFor(?User $viewer): ?array
     {
-        if ($this->world_x === null) {
+        if ($this->world_x === null || $this->hidesPresenceFrom($viewer)) {
             return null;
         }
 
@@ -287,6 +288,28 @@ class Account extends Model
         }
 
         return ['x' => $this->world_x, 'y' => $this->world_y, 'plane' => $this->world_plane ?? 0];
+    }
+
+    /**
+     * Whether the owner hides their presence (online status, activity,
+     * location, live position and vitals) from this viewer. Never hidden from
+     * the owner themself, and never for an unclaimed account.
+     */
+    /**
+     * Where a presence broadcast (position, activity) goes: the shared `map`
+     * channel, or only the owner's own private channel while they hide it.
+     */
+    public function presenceChannel(): PrivateChannel
+    {
+        return $this->user?->hide_presence === true
+            ? new PrivateChannel('App.Models.User.'.$this->user_id)
+            : new PrivateChannel('map');
+    }
+
+    public function hidesPresenceFrom(?User $viewer): bool
+    {
+        return $this->user?->hide_presence === true
+            && ($viewer === null || $viewer->id !== $this->user_id);
     }
 
     /**

@@ -24,6 +24,7 @@ const form = useForm({
     account_id: '',
     icon_id: props.defaultIcon?.id ?? null,
     terms: false,
+    age_confirmed: false,
 });
 
 // Clan/group registration is closed until the roster has at least one
@@ -143,6 +144,17 @@ const submit = () => {
                         </div>
                     </div>
                     <InputError class="mt-2" :message="form.errors.terms" />
+                </InputLabel>
+            </div>
+
+            <div class="mt-4">
+                <InputLabel for="age_confirmed">
+                    <div class="flex items-center">
+                        <Checkbox id="age_confirmed" v-model:checked="form.age_confirmed" name="age_confirmed" required />
+
+                        <div class="ms-2">I am at least 13 years old</div>
+                    </div>
+                    <InputError class="mt-2" :message="form.errors.age_confirmed" />
                 </InputLabel>
             </div>
 

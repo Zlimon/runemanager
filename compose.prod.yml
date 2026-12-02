@@ -1,0 +1,133 @@
+# Self-hosting stack for RuneManager.
+#
+#   cp .env.production.example .env      # then fill in the blanks
+#   docker compose -f compose.prod.yml up -d
+#
+# The app listens on plain HTTP on 127.0.0.1:APP_HTTP_PORT (default 8000; set
+# APP_BIND to expose it elsewhere). TLS is NOT
+# handled here: put your own reverse proxy (Caddy, nginx, Traefik, a cloud load
+# balancer) in front and forward everything to that port, including the
+# WebSocket path /app. It is routed to Reverb inside the
+# container, so the browser uses the same host as the site.
+#
+# Use passwords made of letters and digits only: they are placed into the
+# MongoDB connection URIs below without URL-encoding.
+
+x-app-env: &app-env
+    env_file: ${ENV_FILE:-.env}
+    environment: &app-environment
+        DB_CONNECTION: pgsql
+        DB_HOST: pgsql
+        DB_PORT: 5432
+        # Laravel -> Reverb stays inside the container (browsers use REVERB_CLIENT_*).
+        # Trust forwarded headers: safe because the port is bound to loopback by
+        # default (APP_BIND), so only your own proxy can reach the app. Narrow it
+        # to your proxy's IP/CIDR if you set APP_BIND to something public.
+        TRUSTED_PROXIES: '${TRUSTED_PROXIES:-*}'
+        REVERB_HOST: 127.0.0.1
+        REVERB_PORT: 8080
+        REVERB_SCHEME: http
+        MONGODB_URI: 'mongodb://${MONGODB_USERNAME:-runemanager}:${MONGODB_PASSWORD:?set MONGODB_PASSWORD}@mongodb:27017/${MONGODB_DATABASE:-runemanager}?authSource=admin'
+        MONGODB_STATIC_URI: 'mongodb://${MONGODB_STATIC_USERNAME:-runemanager}:${MONGODB_STATIC_PASSWORD:?set MONGODB_STATIC_PASSWORD}@mongodb-static:27017/${MONGODB_STATIC_DATABASE:-gamedata}?authSource=admin'
+
+services:
+    app:
+        image: '${RUNEMANAGER_IMAGE:-runemanager:local}'
+        build:
+            context: .
+            dockerfile: docker/production/Dockerfile
+        <<: *app-env
+        restart: unless-stopped
+        ports:
+            - '${APP_BIND:-127.0.0.1}:${APP_HTTP_PORT:-8000}:8000'
+        volumes:
+            - app-storage:/app/storage
+            - resource-packs:/app/public/resource-packs
+        depends_on:
+            pgsql:
+                condition: service_healthy
+            mongodb:
+                condition: service_healthy
+            mongodb-static:
+                condition: service_healthy
+            gamedata-seed:
+                condition: service_completed_successfully
+
+    pgsql:
+        image: 'postgres:18'
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: '${DB_DATABASE:-runemanager}'
+            POSTGRES_USER: '${DB_USERNAME:-runemanager}'
+            POSTGRES_PASSWORD: '${DB_PASSWORD:?set DB_PASSWORD}'
+        volumes:
+            - pgsql-data:/var/lib/postgresql
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -q -d "$$POSTGRES_DB" -U "$$POSTGRES_USER"']
+            interval: 5s
+            timeout: 5s
+            retries: 20
+
+    mongodb:
+        image: 'mongo:8.0'
+        restart: unless-stopped
+        command: ['--wiredTigerCacheSizeGB', '0.25']
+        environment:
+            MONGO_INITDB_ROOT_USERNAME: '${MONGODB_USERNAME:-runemanager}'
+            MONGO_INITDB_ROOT_PASSWORD: '${MONGODB_PASSWORD:?set MONGODB_PASSWORD}'
+            MONGO_INITDB_DATABASE: '${MONGODB_DATABASE:-runemanager}'
+        volumes:
+            - mongodb-data:/data/db
+        healthcheck: &mongo-healthcheck
+            test: ['CMD-SHELL', "mongosh --quiet -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'db.runCommand({ping:1}).ok' | grep -q 1"]
+            interval: 5s
+            timeout: 10s
+            retries: 20
+
+    # Read-only item/monster/prayer catalogue. Kept separate so it can be
+    # refreshed independently of player data.
+    mongodb-static:
+        image: 'mongo:8.0'
+        restart: unless-stopped
+        command: ['--wiredTigerCacheSizeGB', '0.25']
+        environment:
+            MONGO_INITDB_ROOT_USERNAME: '${MONGODB_STATIC_USERNAME:-runemanager}'
+            MONGO_INITDB_ROOT_PASSWORD: '${MONGODB_STATIC_PASSWORD:?set MONGODB_STATIC_PASSWORD}'
+            MONGO_INITDB_DATABASE: '${MONGODB_STATIC_DATABASE:-gamedata}'
+        volumes:
+            - mongodb-static-data:/data/db
+        healthcheck: *mongo-healthcheck
+
+    # One-shot: fills mongodb-static from the bundled osrsreboxed dataset.
+    # Skips itself when the data is already there.
+    gamedata-seed:
+        build:
+            context: ./docker/gamedata
+        restart: 'no'
+        environment:
+            MONGO_PORT: 27017
+            DATABASE_NAME: '${MONGODB_STATIC_DATABASE:-gamedata}'
+            PROJECT_USERNAME: '${MONGODB_STATIC_USERNAME:-runemanager}'
+            PROJECT_PASSWORD: '${MONGODB_STATIC_PASSWORD:?set MONGODB_STATIC_PASSWORD}'
+        depends_on:
+            mongodb-static:
+                condition: service_healthy
+
+    # Optional: `docker compose -f compose.prod.yml --profile redis up -d`, then
+    # set QUEUE_CONNECTION / CACHE_STORE=redis and REDIS_HOST=redis in .env.
+    redis:
+        image: 'redis:7-alpine'
+        profiles: ['redis']
+        restart: unless-stopped
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+volumes:
+    app-storage:
+    resource-packs:
+    pgsql-data:
+    mongodb-data:
+    mongodb-static-data:

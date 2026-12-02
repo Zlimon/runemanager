@@ -33,7 +33,8 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
         }
 
         if ($input['email'] !== $user->email &&
-            $user instanceof MustVerifyEmail) {
+            $user instanceof MustVerifyEmail &&
+            config('runemanager.email_verification')) {
             $this->updateVerifiedUser($user, $input);
         } else {
             $user->forceFill([

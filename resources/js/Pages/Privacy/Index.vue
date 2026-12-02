@@ -23,7 +23,24 @@ const props = defineProps({
 //                  synced_at, sync_available_at } }]
     accounts: { type: Array, default: () => [] },
     wom_enabled: { type: Boolean, default: false },
+    hide_presence: { type: Boolean, default: false },
 });
+
+// Member-wide: hides online status, activity, location and live map position
+// from other members. Saved at once; put back when the save fails.
+const hidePresence = ref(props.hide_presence);
+
+const saveHidePresence = (value) => {
+    hidePresence.value = value;
+    failure.value = null;
+    router.put(route('privacy.presence'), { hide_presence: value }, {
+        preserveScroll: true,
+        onError: () => {
+            hidePresence.value = !value;
+            failure.value = 'Could not save the change. Please try again in a minute.';
+        },
+    });
+};
 
 const busy = ref(null);
 const failure = ref(null);
@@ -106,6 +123,20 @@ const count = (value, one, many) => `${value.toLocaleString('en-US')} ${value ==
         </p>
 
         <div v-if="failure" role="alert" class="alert alert-error mb-4 text-sm">{{ failure }}</div>
+
+        <Card padding="p-4" class="mb-4">
+            <label class="flex cursor-pointer items-start gap-2 text-sm">
+                <Checkbox class="checkbox-sm mt-0.5" :checked="hidePresence"
+                          @update:checked="saveHidePresence" />
+                <span>
+                    Hide my online status and live position
+                    <span class="block text-xs text-base-content/60">
+                        Other members will not see when you are online, what you are doing, where you are, or your
+                        position on the Live Map. The plugin keeps working, and you still see all of it yourself.
+                    </span>
+                </span>
+            </label>
+        </Card>
 
         <Card v-if="!accounts.length" padding="p-6" class="text-center text-sm text-base-content/60">
             You have no accounts yet. Log in with the RuneLite plugin to add one.

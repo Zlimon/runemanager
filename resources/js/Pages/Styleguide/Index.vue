@@ -15,6 +15,7 @@ import Badge from "@/Components/Display/Badge.vue";
 import LineChart from "@/Components/Display/LineChart.vue";
 import Loader from "@/Components/Display/Loader.vue";
 import StatTile from "@/Components/Display/StatTile.vue";
+import LegalFooter from "@/Components/Display/LegalFooter.vue";
 import ActionMessage from "@/Components/Form/ActionMessage.vue";
 import ActionSection from "@/Components/Form/ActionSection.vue";
 import Checkbox from "@/Components/Form/Checkbox.vue";
@@ -693,6 +694,11 @@ const showConfirm = (action) => {
                                     </Loader>
                                 </div>
                             </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <h4 class="text-sm uppercase tracking-wide opacity-70">LegalFooter — Jagex disclaimer and legal links</h4>
+                            <LegalFooter />
                         </div>
 
                         <div class="space-y-2">

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Console\Commands\PrunePluginRequests;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\LogPluginRequest;
 use App\Models\User;
@@ -41,6 +42,8 @@ class PluginTrafficController extends Controller
             'routes' => fn () => $overview()['routes'],
             'topUsers' => fn () => $overview()['topUsers'],
             'suspicious' => fn () => $traffic->suspiciousUsers($window),
+            'pluginVersions' => fn () => $traffic->pluginVersions(),
+            'retentionDays' => PrunePluginRequests::RETENTION_DAYS,
             'flagged' => fn () => JsonResource::collection($traffic->requests($window, $filters + ['flagged' => true])),
         ]);
     }

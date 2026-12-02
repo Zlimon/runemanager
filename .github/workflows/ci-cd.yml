@@ -86,7 +86,7 @@ jobs:
     # static game data (items/monsters/prayers) that the populate step loads.
     services:
       mongodb:
-        image: mongo:8.0.23
+        image: mongo:8.0.38
         env:
           MONGO_INITDB_ROOT_USERNAME: sail
           MONGO_INITDB_ROOT_PASSWORD: password
@@ -168,6 +168,13 @@ jobs:
 
       - name: Run tests
         run: php artisan test --compact
+
+      # Fortify registers the verification routes from the env at boot, so the
+      # flag-on wiring only runs in a process started with it.
+      - name: Run email verification tests with EMAIL_VERIFICATION on
+        env:
+          EMAIL_VERIFICATION: 'true'
+        run: php artisan test --compact tests/Feature/EmailVerificationTest.php tests/Feature/EmailVerificationFlagTest.php
 
       - name: Report result on the pull request
         if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}

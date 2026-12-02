@@ -23,6 +23,10 @@ class AuthController extends Controller
             return response()->json(['message' => EnsureUserIsNotSuspended::MESSAGE], 403);
         }
 
+        if (! $user->hasVerifiedEmail()) {
+            return response()->json(['message' => 'Verify your email address on the website before logging in from the plugin.'], 403);
+        }
+
         $token = $user->createToken('plugin')->plainTextToken;
 
         return response()->json([

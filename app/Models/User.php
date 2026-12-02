@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\Instance;
 use App\Support\Roles;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Appends;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -24,7 +25,7 @@ use Spatie\Permission\Traits\HasRoles;
 #[Fillable(['name', 'email', 'password', 'icon_id', 'resource_pack_id', 'dark_mode'])]
 #[Hidden(['password', 'remember_token', 'two_factor_recovery_codes', 'two_factor_secret'])]
 #[Appends(['profile_photo_url'])]
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     use HasApiTokens;
     use HasFactory;
@@ -48,8 +49,18 @@ class User extends Authenticatable
             'password' => 'hashed',
             'dark_mode' => 'boolean',
             'disable_resource_pack' => 'boolean',
+            'hide_presence' => 'boolean',
             'suspended_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Everyone counts as verified while `runemanager.email_verification` is
+     * off, so self-hosted instances without a mailer never lock users out.
+     */
+    public function hasVerifiedEmail(): bool
+    {
+        return ! config('runemanager.email_verification') || $this->email_verified_at !== null;
     }
 
     /**
