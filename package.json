@@ -7,29 +7,29 @@
         "build": "vite build"
     },
     "devDependencies": {
-        "@inertiajs/vue3": "^3.8.0",
+        "@inertiajs/vue3": "^3.11.0",
         "@tailwindcss/typography": "^0.5.20",
-        "@tailwindcss/vite": "^4.3.3",
-        "@vitejs/plugin-vue": "^6.0.9",
-        "axios": "^1.20.0",
-        "daisyui": "^5.7.47",
-        "laravel-vite-plugin": "^3.2.0",
+        "@tailwindcss/vite": "^4.3.5",
+        "@vitejs/plugin-vue": "^6.0.11",
+        "axios": "^1.21.1",
+        "daisyui": "^5.8.3",
+        "laravel-vite-plugin": "^3.2.1",
         "tailwindcss": "^4.3.0",
-        "vite": "^8.3.2",
-        "vue": "^3.5.43"
+        "vite": "^8.4.0",
+        "vue": "^3.5.46"
     },
     "dependencies": {
-        "@tiptap/extension-image": "^3.31.4",
-        "@tiptap/extension-placeholder": "^3.31.4",
-        "@tiptap/starter-kit": "^3.31.4",
-        "@tiptap/vue-3": "^3.31.4",
-        "chart.js": "^4.5.1",
+        "@tiptap/extension-image": "^3.35.1",
+        "@tiptap/extension-placeholder": "^3.35.1",
+        "@tiptap/starter-kit": "^3.35.1",
+        "@tiptap/vue-3": "^3.35.1",
+        "chart.js": "^4.6.2",
         "dayjs": "^1.11.23",
-        "laravel-echo": "^2.5.0",
+        "laravel-echo": "^2.6.3",
         "leaflet": "^1.9.4",
         "lodash": "^4.18.1",
         "pusher-js": "^8.6.0",
-        "three": "^0.186.1",
+        "three": "^0.187.0",
         "v-calendar": "^3.1.2"
     }
 }
