@@ -60,7 +60,9 @@ class HandleInertiaRequests extends Middleware
         return array_merge(parent::share($request), [
             'app' => [
                 'name' => config('app.name'),
-                //                'url' => config('app.url'),
+                // The canonical address, e.g. for the plugin's Base URL on the
+                // profile page. Never the request host, which may be an alias.
+                'url' => rtrim((string) config('app.url'), '/'),
             ],
             // Drives the admin-only nav entry. The Owner holds every
             // management permission; clan/group elevation comes later.

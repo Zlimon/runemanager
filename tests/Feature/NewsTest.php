@@ -370,7 +370,33 @@ it('returns the stored url for an inline editor image', function () {
         ->postJson(route('news.images.store'), ['image' => UploadedFile::fake()->image('inline.png')])
         ->assertOk();
 
-    expect($response->json('data.url'))->toContain('/storage/news/');
+    // Root-relative: the URL is saved inside the article, which must keep
+    // working if the site changes address.
+    expect($response->json('data.url'))->toStartWith('/storage/news/');
+});
+
+it('stores links to this site as root-relative paths and leaves other sites alone', function () {
+    config(['app.url' => 'https://clan.example.com']);
+    $manager = adminUser();
+
+    $this->actingAs($manager)
+        ->post(route('news.store'), articlePayload([
+            'body' => '<p><img src="https://clan.example.com/storage/news/a.png" alt="a">'
+                .'<a href="https://clan.example.com">home</a>'
+                .'<a href="https://clan.example.com/calendar?week=2">calendar</a>'
+                .'<a href="https://clan.example.com.evil.net/x">lookalike</a>'
+                .'<a href="https://other.example.org/clan.example.com">other</a></p>',
+        ]))
+        ->assertRedirect();
+
+    $body = NewsPost::firstOrFail()->body;
+
+    expect($body)->toContain('src="/storage/news/a.png"')
+        ->toContain('href="/">home')
+        ->toContain('href="/calendar?week=2">calendar')
+        ->toContain('https://clan.example.com.evil.net/x')
+        ->toContain('https://other.example.org/clan.example.com')
+        ->not->toContain('src="https://clan.example.com');
 });
 
 it('rejects a non-image upload', function () {

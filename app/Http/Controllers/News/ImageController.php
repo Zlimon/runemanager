@@ -24,8 +24,10 @@ class ImageController extends Controller
     {
         $path = $request->file('image')->store(NewsPost::IMAGE_DIRECTORY, 'public');
 
+        // Root-relative, because it is saved inside the article HTML: an
+        // absolute URL would pin the post to whichever host it was written on.
         return response()->json([
-            'data' => ['url' => Storage::disk('public')->url($path)],
+            'data' => ['url' => parse_url(Storage::disk('public')->url($path), PHP_URL_PATH)],
         ]);
     }
 }

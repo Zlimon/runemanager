@@ -2,6 +2,7 @@
 import SettingsLayout from '@/Layouts/SettingsLayout.vue';
 import DeleteUserForm from '@/Pages/Profile/Partials/DeleteUserForm.vue';
 import DownloadDataForm from '@/Pages/Profile/Partials/DownloadDataForm.vue';
+import PluginConnectionForm from '@/Pages/Profile/Partials/PluginConnectionForm.vue';
 import LogoutOtherBrowserSessionsForm from '@/Pages/Profile/Partials/LogoutOtherBrowserSessionsForm.vue';
 import SectionBorder from '@/Components/Form/SectionBorder.vue';
 import TwoFactorAuthenticationForm from '@/Pages/Profile/Partials/TwoFactorAuthenticationForm.vue';
@@ -22,6 +23,9 @@ defineProps({
                 <UpdateProfileInformationForm :user="$page.props.auth.user" :icon-item="iconItem" />
                 <SectionBorder />
             </div>
+
+            <PluginConnectionForm />
+            <SectionBorder />
 
             <div v-if="$page.props.jetstream.canUpdatePassword">
                 <UpdatePasswordForm />
