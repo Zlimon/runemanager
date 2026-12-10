@@ -2,10 +2,13 @@
 
 use App\Helpers\SettingHelper;
 use App\Models\User;
+use App\Services\Instance\OwnerSetupLink;
 use App\Support\Instance;
 use App\Support\Roles;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule as ScheduleFacade;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(fn () => SettingHelper::setSetting('instance_configured', false, 'bool'));
 
@@ -109,4 +112,95 @@ it('refuses to bootstrap when APP_URL has no scheme or host', function () {
     $this->artisan('instance:bootstrap', ['--owner-email' => 'owner@example.com'])->assertFailed();
 
     expect(User::count())->toBe(0);
+});
+
+it('prints a one-time setup link as JSON instead of a password', function () {
+    $exitCode = Artisan::call('instance:bootstrap', ['--owner-email' => 'owner@example.com', '--login-link' => true, '--json' => true]);
+
+    expect($exitCode)->toBe(0);
+    $result = json_decode(trim(Artisan::output()), true);
+
+    expect($result)->toMatchArray([
+        'owner_email' => 'owner@example.com',
+        'owner_created' => true,
+        'configured_now' => true,
+        'password' => null,
+        'setup_url_expires_in_days' => 7,
+    ])->and($result['setup_url'])->toStartWith(url('/setup-password/'));
+});
+
+it('shows the setup page without using the link up', function () {
+    $owner = User::factory()->create(['email' => 'owner@example.com']);
+    $url = app(OwnerSetupLink::class)->create($owner);
+
+    $this->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('SetupPassword/Index')
+        ->where('email', 'owner@example.com'));
+
+    // A mail scanner's prefetch must leave the link working for the person.
+    $this->get($url)->assertOk();
+});
+
+it('sends the owner to the reset form once, then to forgot-password', function () {
+    $owner = User::factory()->create(['email' => 'owner@example.com']);
+    $url = app(OwnerSetupLink::class)->create($owner);
+
+    $response = $this->post($url);
+
+    $response->assertRedirectContains('/reset-password/');
+    expect($response->headers->get('Location'))->toContain('email=owner%40example.com');
+
+    $this->post($url)
+        ->assertRedirect(route('password.request'))
+        ->assertSessionHas('status', 'That setup link has expired or was already used. Request a password reset instead.');
+    $this->get($url)->assertRedirect(route('password.request'));
+});
+
+it('invalidates an older setup link when a new one is issued', function () {
+    $owner = User::factory()->create();
+    $older = app(OwnerSetupLink::class)->create($owner);
+    $newer = app(OwnerSetupLink::class)->create($owner);
+
+    $this->post($older)->assertRedirect(route('password.request'));
+    $this->post($newer)->assertRedirectContains('/reset-password/');
+});
+
+it('expires a setup link after seven days', function () {
+    $url = app(OwnerSetupLink::class)->create(User::factory()->create());
+
+    $this->travel(OwnerSetupLink::TTL_DAYS)->days();
+    $this->travel(1)->minute();
+
+    $this->post($url)->assertRedirect(route('password.request'));
+});
+
+it('reports bootstrap errors as JSON under --json', function () {
+    $exitCode = Artisan::call('instance:bootstrap', ['--owner-email' => 'not-an-email', '--json' => true]);
+
+    expect($exitCode)->toBe(1)
+        ->and(json_decode(trim(Artisan::output()), true))
+        ->toBe(['error' => '--owner-email is required and must be a valid email address.']);
+});
+
+it('keeps the health heartbeats and local housekeeping but drops every sync while read-only', function () {
+    config(['runemanager.read_only' => true, 'runemanager.internal_token' => str_repeat('t', 40)]);
+
+    $descriptions = collect(scheduledEvents())->map(fn ($event) => $event->description ?? $event->command);
+
+    expect($descriptions)->toContain('health:scheduler-heartbeat', 'health:queue-heartbeat')
+        ->and(expressionFor('plugin-traffic:prune'))->toBe('30 4 * * *')
+        ->and(expressionFor('hiscores:sync'))->toBeNull()
+        ->and(expressionFor('wom:sync'))->toBeNull();
+});
+
+it('schedules the health heartbeats every minute only when the control plane can read them', function () {
+    $heartbeats = fn () => collect(scheduledEvents())
+        ->filter(fn ($event) => str_starts_with((string) $event->description, 'health:'));
+
+    config(['runemanager.internal_token' => null]);
+    expect($heartbeats())->toBeEmpty();
+
+    config(['runemanager.internal_token' => str_repeat('t', 40)]);
+    expect($heartbeats())->toHaveCount(2)
+        ->and($heartbeats()->pluck('expression')->unique()->values()->all())->toBe(['* * * * *']);
 });

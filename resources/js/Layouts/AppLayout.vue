@@ -31,6 +31,12 @@ const logout = () => {
 
         <Banner/>
 
+        <div v-if="page.props.read_only" role="status"
+             class="bg-warning px-4 py-2 text-center text-sm font-medium text-warning-content">
+            This site is read-only. You can still browse, download your data and delete your account, but changes are
+            not saved.
+        </div>
+
         <div class="min-h-screen pack-bg">
             <nav class="pack-bg-nav text-neutral-content">
                 <div class="mx-auto flex max-w-screen-xl flex-wrap items-center justify-between p-4">

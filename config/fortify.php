@@ -144,11 +144,19 @@ return [
     */
 
     'features' => [
-        Features::registration(),
+        // REGISTRATION=closed or READ_ONLY (mirrored as
+        // config('runemanager.registration_open'); a config file cannot read
+        // another while loading) drops the register routes; the Register
+        // links hide via Route::has().
+        ...(env('REGISTRATION', 'open') !== 'closed' && ! filter_var(env('READ_ONLY', false), FILTER_VALIDATE_BOOLEAN)
+            ? [Features::registration()] : []),
         Features::resetPasswords(),
         // EMAIL_VERIFICATION (also read as config('runemanager.email_verification')):
         // off by default so self-hosters without a mailer aren't locked out.
-        ...(filter_var(env('EMAIL_VERIFICATION', false), FILTER_VALIDATE_BOOLEAN) ? [Features::emailVerification()] : []),
+        // Managed hosting (RUNEMANAGER_MANAGED) always turns it on; mirrored in
+        // config('runemanager.email_verification').
+        ...(filter_var(env('EMAIL_VERIFICATION', false), FILTER_VALIDATE_BOOLEAN)
+            || filter_var(env('RUNEMANAGER_MANAGED', false), FILTER_VALIDATE_BOOLEAN) ? [Features::emailVerification()] : []),
         Features::updateProfileInformation(),
         Features::updatePasswords(),
         Features::twoFactorAuthentication([

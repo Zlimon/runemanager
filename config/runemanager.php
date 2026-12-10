@@ -105,7 +105,75 @@ return [
 
     'resource_packs' => [
         'user_install_limit' => (int) env('RESOURCE_PACK_USER_INSTALL_LIMIT', 5),
+
+        // A directory of pack archives named `{pack}.zip` (the same zips
+        // GitHub serves), checked before GitHub. Managed hosting mounts one
+        // read-only cache into every tenant, so a container start never
+        // depends on GitHub. A pack missing from it still comes from GitHub.
+        'source' => env('RESOURCE_PACK_SOURCE') ?: null,
+
+        // Sent with the hub's GitHub API calls. Unauthenticated calls share
+        // GitHub's 60-an-hour limit per IP, which every tenant on a host uses.
+        'github_token' => env('GITHUB_TOKEN') ?: null,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Managed Hosting
+    |--------------------------------------------------------------------------
+    |
+    | `managed` marks an instance run by a hosting provider: it forces email
+    | verification on and shows the provider's report link and contact in
+    | every page footer (DSA notice-and-action). Self-hosters leave it off.
+    |
+    | `internal_token` guards /internal/stats and /internal/health, which the
+    | provider's control plane polls. Unset (or shorter than 32 characters),
+    | both routes 404 and the health heartbeats are not scheduled.
+    |
+    */
+
+    'managed' => filter_var(env('RUNEMANAGER_MANAGED', false), FILTER_VALIDATE_BOOLEAN),
+
+    'managed_report_url' => env('MANAGED_REPORT_URL') ?: null,
+
+    'managed_contact_email' => env('MANAGED_CONTACT_EMAIL') ?: null,
+
+    // A token shorter than 32 characters is treated as unset, so a weak value
+    // leaves the endpoints off instead of guessable.
+    'internal_token' => strlen((string) env('INTERNAL_API_TOKEN')) >= 32 ? env('INTERNAL_API_TOKEN') : null,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Registration and Plan Limits
+    |--------------------------------------------------------------------------
+    |
+    | REGISTRATION=closed (or READ_ONLY) removes the register routes
+    | (config/fortify.php).
+    | `member_limit` caps how many users may exist; registration refuses the
+    | next one with a message. Unset or 0 means no limit.
+    |
+    */
+
+    // Mirrored in config/fortify.php, which drops the register routes; a
+    // read-only instance takes no sign-ups either.
+    'registration_open' => env('REGISTRATION', 'open') !== 'closed'
+        && ! filter_var(env('READ_ONLY', false), FILTER_VALIDATE_BOOLEAN),
+
+    'member_limit' => max(0, (int) env('MEMBER_LIMIT', 0)) ?: null,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Read-only Mode
+    |--------------------------------------------------------------------------
+    |
+    | READ_ONLY=true keeps the site readable while refusing writes with 503:
+    | members can still log in, download their data and delete their account,
+    | but forms and plugin pushes are refused and scheduled syncs stop. Used
+    | for a cancelled subscription's grace period. See EnsureNotReadOnly.
+    |
+    */
+
+    'read_only' => filter_var(env('READ_ONLY', false), FILTER_VALIDATE_BOOLEAN),
 
     /*
     |--------------------------------------------------------------------------
@@ -189,7 +257,8 @@ return [
     |
     */
 
-    'email_verification' => filter_var(env('EMAIL_VERIFICATION', false), FILTER_VALIDATE_BOOLEAN),
+    'email_verification' => filter_var(env('EMAIL_VERIFICATION', false), FILTER_VALIDATE_BOOLEAN)
+        || filter_var(env('RUNEMANAGER_MANAGED', false), FILTER_VALIDATE_BOOLEAN),
 
     /*
     |--------------------------------------------------------------------------

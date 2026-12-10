@@ -23,6 +23,15 @@
 	header @avatars Content-Type "text/plain; charset=utf-8"
 	header @avatars Content-Security-Policy "default-src 'none'; sandbox"
 
+	# The control plane reaches /internal on the container's port directly. A
+	# request that came through the public proxy carries X-Forwarded-For, so
+	# it is refused here as well as by the token check in the app.
+	@internal_via_proxy {
+		path /internal/*
+		header X-Forwarded-For *
+	}
+	respond @internal_via_proxy 404
+
 	# Only index.php may execute: resource packs are extracted into public/.
 	@strayphp {
 		path_regexp \.php(/|$)

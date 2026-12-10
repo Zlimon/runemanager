@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureInstanceConfigured;
+use App\Http\Middleware\EnsureNotReadOnly;
 use App\Http\Middleware\EnsurePluginCompatible;
 use App\Http\Middleware\EnsureUserIsNotSuspended;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -13,6 +14,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -21,6 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         channels: __DIR__.'/../routes/channels.php',
         health: '/up',
+        // The control plane's /internal endpoints, outside the web and api
+        // groups so no session, setup gate or plugin middleware applies.
+        then: fn () => Route::group([], base_path('routes/internal.php')),
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->web(append: [
@@ -32,6 +37,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // Funnel authenticated users to first-time setup until the
             // instance is configured (covers public pages too, e.g. /feed).
             EnsureInstanceConfigured::class,
+            // READ_ONLY: refuse writes with a banner (cancellation grace period).
+            EnsureNotReadOnly::class,
         ]);
         // Which proxies to trust is config (runemanager.trusted_proxies, applied
         // in AppServiceProvider); config isn't loaded yet when this runs.
@@ -41,7 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
             | Request::HEADER_X_FORWARDED_PROTO);
         $middleware->statefulApi();
         // Refuse a suspended user's still-valid token on every API route.
-        $middleware->api(append: [EnsureUserIsNotSuspended::class.':sanctum']);
+        $middleware->api(append: [EnsureUserIsNotSuspended::class.':sanctum', EnsureNotReadOnly::class]);
         // Record every plugin API request's metadata (first, so it sees every
         // failure below it, the IP ceiling's 429s included) for the admin
         // traffic monitor, then cap each IP before any token lookup, then
