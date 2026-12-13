@@ -6,6 +6,7 @@ use App\Http\Controllers\PrivacyPolicyController;
 use App\Http\Controllers\TermsOfServiceController;
 use App\Models\User;
 use App\Services\WiseOldMan\WiseOldManClient;
+use App\Support\Instance;
 use App\Support\Roles;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Sentry\State\Scope;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -69,6 +71,10 @@ class AppServiceProvider extends ServiceProvider
         // Jetstream registers the legal pages itself; swap in controllers that fill in the instance's details.
         $this->app->bind(\Laravel\Jetstream\Http\Controllers\Inertia\PrivacyPolicyController::class, PrivacyPolicyController::class);
         $this->app->bind(\Laravel\Jetstream\Http\Controllers\Inertia\TermsOfServiceController::class, TermsOfServiceController::class);
+
+        // Report the running version to Sentry unless SENTRY_RELEASE sets one.
+        // Sentry's provider merged its config already and builds its client later.
+        config(['sentry.release' => config('sentry.release') ?: config('runemanager.version')]);
     }
 
     /**
@@ -77,6 +83,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Set here rather than in bootstrap/app.php so it reads cached config.
+        \Sentry\configureScope(fn (Scope $scope) => $scope->setTags(Instance::sentryTags()));
+
         if ($trustedProxies = config('runemanager.trusted_proxies')) {
             TrustProxies::at($trustedProxies);
         }

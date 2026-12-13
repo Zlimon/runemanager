@@ -38,7 +38,13 @@ RUN npm ci
 COPY . .
 # resources/js/app.js imports Ziggy from vendor/
 COPY --from=vendor /app/vendor/tightenco/ziggy ./vendor/tightenco/ziggy
-RUN npm run build
+# Optional: upload source maps to Sentry (they never ship in the image). The token is a build secret,
+# so it stays out of the layers:
+#   docker build --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
+#     --build-arg SENTRY_ORG=... --build-arg SENTRY_PROJECT=... ...
+ARG SENTRY_ORG
+ARG SENTRY_PROJECT
+RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN npm run build
 
 # --- Final runtime image --------------------------------------------------
 FROM base AS runtime

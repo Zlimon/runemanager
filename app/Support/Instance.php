@@ -101,6 +101,39 @@ class Instance
     }
 
     /**
+     * The browser-facing Sentry options, emitted into the page so a single
+     * built bundle reports for any site, or null to send nothing.
+     *
+     * @return array{dsn: string, environment: string, release: ?string, initialScope: array{tags: array<string, string>}}|null
+     */
+    public static function sentryClientConfig(): ?array
+    {
+        $dsn = config('runemanager.sentry_browser_dsn');
+
+        if (! $dsn) {
+            return null;
+        }
+
+        return [
+            'dsn' => $dsn,
+            'environment' => config('sentry.environment') ?: app()->environment(),
+            'release' => config('sentry.release'),
+            'initialScope' => ['tags' => self::sentryTags()],
+        ];
+    }
+
+    /**
+     * Tags on every Sentry event, server and browser. Sites (managed tenants
+     * among them) share one Sentry project, so `site` tells them apart.
+     *
+     * @return array<string, string>
+     */
+    public static function sentryTags(): array
+    {
+        return ['site' => (string) (parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'unknown')];
+    }
+
+    /**
      * The configured clan (CLAN) or group (GROUP) name, or null in CASUAL mode.
      */
     public static function name(): ?string
