@@ -13,6 +13,7 @@ use App\Http\Controllers\ItemSearchController;
 use App\Http\Controllers\MapController;
 use App\Http\Controllers\MapEventsController;
 use App\Http\Controllers\News;
+use App\Http\Controllers\OwnerSetupLinkController;
 use App\Http\Controllers\PrivacySettingsController;
 use App\Http\Controllers\ProgressController;
 use App\Http\Controllers\RandomItemController;
@@ -75,6 +76,15 @@ Route::put('/user/resource-pack', [UserResourcePackController::class, 'update'])
 Route::middleware('throttle:60,1,items')->group(function () {
     Route::get('/items/search', ItemSearchController::class)->name('items.search');
     Route::get('/items/random', RandomItemController::class)->name('items.random');
+});
+
+// One-time Owner setup link from `instance:bootstrap --login-link`: GET shows
+// a button, POST uses the link up. Guest-only like the reset form it leads
+// to; the `password.*` names keep it reachable before first-time setup is
+// finished (EnsureInstanceConfigured).
+Route::middleware(['guest', 'throttle:10,1'])->group(function () {
+    Route::get('/setup-password/{token}', [OwnerSetupLinkController::class, 'show'])->name('password.setup');
+    Route::post('/setup-password/{token}', [OwnerSetupLinkController::class, 'store'])->name('password.setup.store');
 });
 
 // Component gallery for validating resource-pack textures against every

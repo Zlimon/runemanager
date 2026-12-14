@@ -162,13 +162,21 @@ class ResourcePackHub
     {
         $names = [];
 
+        $headers = [
+            'Accept' => 'application/vnd.github+json',
+            'User-Agent' => 'RuneManager',
+        ];
+
+        // Without a token every tenant on a host shares GitHub's 60-an-hour
+        // unauthenticated limit for that IP.
+        if ($token = config('runemanager.resource_packs.github_token')) {
+            $headers['Authorization'] = 'Bearer '.$token;
+        }
+
         for ($page = 1; $page <= 5; $page++) {
             $response = $this->client->request('GET', 'https://api.github.com/repos/'.self::REPO.'/branches', [
                 'query' => ['per_page' => 100, 'page' => $page],
-                'headers' => [
-                    'Accept' => 'application/vnd.github+json',
-                    'User-Agent' => 'RuneManager',
-                ],
+                'headers' => $headers,
                 'timeout' => 15,
             ]);
 

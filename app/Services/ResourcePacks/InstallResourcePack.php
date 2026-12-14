@@ -503,6 +503,10 @@ class InstallResourcePack
 
     private function download(string $name, string $zipPath): void
     {
+        if ($this->copyFromLocalSource($name, $zipPath)) {
+            return;
+        }
+
         $url = sprintf('https://github.com/melkypie/resource-packs/archive/%s.zip', $name);
 
         $response = Http::timeout(60)
@@ -517,6 +521,25 @@ class InstallResourcePack
         }
 
         File::put($zipPath, $response->body());
+    }
+
+    /**
+     * Take the pack archive from the RESOURCE_PACK_SOURCE directory when it
+     * holds one, so managed tenants start without reaching GitHub. Pack names
+     * come from hub branch names, so anything that could step outside the
+     * directory is refused rather than looked up.
+     */
+    private function copyFromLocalSource(string $name, string $zipPath): bool
+    {
+        $source = config('runemanager.resource_packs.source');
+
+        if ($source === null || ! preg_match('/\A[A-Za-z0-9._-]+\z/', $name) || str_contains($name, '..')) {
+            return false;
+        }
+
+        $archive = rtrim($source, '/').'/'.$name.'.zip';
+
+        return is_file($archive) && File::copy($archive, $zipPath);
     }
 
     private function extract(string $zipPath, string $extractTarget): void

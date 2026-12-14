@@ -54,7 +54,7 @@ The stack in `compose.prod.yml` runs the app (web server, queue worker, schedule
        --owner-email=you@example.com --mode=clan --name="My Clan"
    ```
 
-   `--mode` is `clan`, `group` or `casual` (default `casual`); `--name` is ignored in casual mode. The command is idempotent.
+   `--mode` is `clan`, `group` or `casual` (default `casual`); `--name` is ignored in casual mode. The command is idempotent. Add `--login-link` to get a one-time link (valid 7 days) for the Owner to choose a password instead, and `--json` for machine-readable output.
 
 6. Put a TLS reverse proxy in front. Forward everything to the app's port (`APP_HTTP_PORT`, default 8000), including the WebSocket path `/app`, which the container routes to Reverb itself so the browser uses the same host as the site. The port is bound to `127.0.0.1` by default (`APP_BIND`), so the proxy must run on the same host; if it runs elsewhere set `APP_BIND=0.0.0.0`, firewall the port to the proxy and narrow `TRUSTED_PROXIES` to its address. Set `SESSION_SECURE_COOKIE=true` (already in the example) since you serve over HTTPS. Example Caddyfile:
 
@@ -113,6 +113,13 @@ Set in `.env` (see `.env.production.example` for the full list). Instance-wide b
 | `APP_VERSION` | the image's version, else `dev` | Release reported to the plugin. An image built with `--build-arg APP_VERSION=x.y.z` reports that; a non-Docker deploy sets it here or writes a `VERSION` file at the app root (e.g. `git describe --tags > VERSION`) |
 | `PLUGIN_MIN_VERSION` | unset | Refuse (426) plugins that report a lower version; see [Plugin compatibility](#plugin-compatibility) |
 | `PLUGIN_RECOMMENDED_VERSION` | unset | Plugins below it show players an "update recommended" notice; never enforced |
+| `REGISTRATION` | `open` | `closed` removes sign-up |
+| `MEMBER_LIMIT` | unset | Maximum number of users; sign-up refuses the next one |
+| `READ_ONLY` | `false` | Keep the site browsable but refuse changes and plugin pushes (503) and stop scheduled syncs |
+| `RESOURCE_PACK_SOURCE` | unset | Directory of `{pack}.zip` archives checked before GitHub |
+| `GITHUB_TOKEN` | unset | Token for the resource-pack hub's GitHub API calls (otherwise 60 an hour per IP) |
+| `RUNEMANAGER_MANAGED` | `false` | Hosting providers: forces email verification and shows `MANAGED_REPORT_URL` / `MANAGED_CONTACT_EMAIL` in every footer |
+| `INTERNAL_API_TOKEN` | unset | Enables `GET /internal/stats` and `/internal/health` with this bearer token; block `/internal` at your proxy too |
 | `TRUSTED_PROXIES` | `*` in compose | Proxies whose `X-Forwarded-*` headers are trusted; safe with the loopback bind |
 | `SESSION_SECURE_COOKIE` | `true` in the example | Send session cookies over HTTPS only |
 | `WOM_API_URL` | `https://api.wiseoldman.net/v2` | Wise Old Man API |

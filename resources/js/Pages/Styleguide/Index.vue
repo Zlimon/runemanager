@@ -698,7 +698,12 @@ const showConfirm = (action) => {
 
                         <div class="space-y-2">
                             <h4 class="text-sm uppercase tracking-wide opacity-70">LegalFooter — Jagex disclaimer and legal links</h4>
-                            <LegalFooter />
+                            <LegalFooter :hosting="null" />
+                        </div>
+
+                        <div class="space-y-2">
+                            <h4 class="text-sm uppercase tracking-wide opacity-70">LegalFooter — managed hosting (provider report link and contact)</h4>
+                            <LegalFooter :hosting="{ report_url: 'https://host.example/report', contact_email: 'abuse@host.example' }" />
                         </div>
 
                         <div class="space-y-2">

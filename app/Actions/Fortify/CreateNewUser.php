@@ -8,10 +8,12 @@ use App\Models\User;
 use App\Rules\CatalogueItem;
 use App\Support\Instance;
 use App\Support\Roles;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
 use Laravel\Jetstream\Jetstream;
 use Spatie\Permission\Models\Role;
@@ -49,6 +51,24 @@ class CreateNewUser implements CreatesNewUsers
             'age_confirmed.accepted' => 'You must be at least 13 years old to register.',
         ])->validate();
 
+        // With a member limit the count and the insert must not interleave
+        // with another sign-up, or two could both pass at limit - 1.
+        if (config('runemanager.member_limit') !== null) {
+            return Cache::lock('registration:member-limit', 10)->block(5, function () use ($input, $rosterRequired) {
+                $this->ensureBelowMemberLimit();
+
+                return $this->createUser($input, $rosterRequired);
+            });
+        }
+
+        return $this->createUser($input, $rosterRequired);
+    }
+
+    /**
+     * @param  array<string, string>  $input
+     */
+    protected function createUser(array $input, bool $rosterRequired): User
+    {
         return DB::transaction(function () use ($input, $rosterRequired) {
             $user = tap(User::create([
                 'name' => $input['name'],
@@ -66,6 +86,23 @@ class CreateNewUser implements CreatesNewUsers
 
             return $user;
         });
+    }
+
+    /**
+     * Refuse a sign-up once the site holds as many users as its plan allows
+     * (MEMBER_LIMIT). Checked after validation, so form errors still show first.
+     *
+     * @throws ValidationException
+     */
+    protected function ensureBelowMemberLimit(): void
+    {
+        $limit = config('runemanager.member_limit');
+
+        if ($limit !== null && User::count() >= $limit) {
+            throw ValidationException::withMessages([
+                'email' => 'This site has reached its member limit. Ask the site owner to make room.',
+            ]);
+        }
     }
 
     /**

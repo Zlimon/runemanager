@@ -60,3 +60,15 @@ it('renders the profile page for an untextured viewer too', function () {
         ->assertOk()
         ->assertSee('no-pack', false);
 });
+
+it('gives the profile page the canonical site address for the plugin Base URL', function () {
+    config(['app.url' => 'https://clan.example.com/']);
+    $user = User::factory()->withPersonalTeam()->create();
+
+    $this->actingAs($user)
+        ->get('/user/profile')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('app.url', 'https://clan.example.com')
+            ->where('auth.user.email', $user->email),
+        );
+});

@@ -26,7 +26,32 @@ class SanitizeArticleHtml
             return '';
         }
 
-        return (string) Purifier::clean($html, self::PROFILE);
+        return (string) Purifier::clean($this->relativizeOwnUrls($html), self::PROFILE);
+    }
+
+    /**
+     * Rewrite `src`/`href` values that point at this site to root-relative
+     * paths, so a post keeps working when the site moves to another address
+     * or is reached on an alias. Only the scheme and host (APP_URL's origin)
+     * are dropped; the path, including an install sub-path, stays. Runs
+     * before purifying, so the result is still sanitised and the purifier
+     * sees these links as internal (no target="_blank" or nofollow).
+     */
+    private function relativizeOwnUrls(string $html): string
+    {
+        $url = parse_url((string) config('app.url'));
+
+        if (empty($url['scheme']) || empty($url['host'])) {
+            return $html;
+        }
+
+        $origin = $url['scheme'].'://'.$url['host'].(isset($url['port']) ? ':'.$url['port'] : '');
+
+        // The origin must be followed by a path, query, fragment or the end of
+        // the value, so https://example.com.evil.net stays untouched.
+        $pattern = '#\b(src|href)\s*=\s*(["\'])'.preg_quote($origin, '#').'(?=["\'/?\#])/?#i';
+
+        return (string) preg_replace($pattern, '$1=$2/', $html);
     }
 
     /**

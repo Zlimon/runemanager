@@ -60,7 +60,9 @@ class HandleInertiaRequests extends Middleware
         return array_merge(parent::share($request), [
             'app' => [
                 'name' => config('app.name'),
-                //                'url' => config('app.url'),
+                // The canonical address, e.g. for the plugin's Base URL on the
+                // profile page. Never the request host, which may be an alias.
+                'url' => rtrim((string) config('app.url'), '/'),
             ],
             // Drives the admin-only nav entry. The Owner holds every
             // management permission; clan/group elevation comes later.
@@ -94,6 +96,14 @@ class HandleInertiaRequests extends Middleware
                 'logo_url' => Instance::logoUrl(),
                 'banner_url' => Instance::bannerUrl(),
             ],
+            // Managed hosting: the provider's report link and contact for the
+            // footer (DSA notice-and-action). Null on a self-hosted instance.
+            'hosting' => config('runemanager.managed') ? [
+                'report_url' => config('runemanager.managed_report_url'),
+                'contact_email' => config('runemanager.managed_contact_email'),
+            ] : null,
+            // READ_ONLY: AppLayout shows a standing notice (EnsureNotReadOnly).
+            'read_only' => (bool) config('runemanager.read_only'),
             'dark_mode' => $darkMode,
             'can_toggle_dark_mode' => Instance::canToggleDarkMode($pack),
             // The DaisyUI theme stamped on <html data-theme>; forwarded so the

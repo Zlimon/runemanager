@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import Card from '@/Components/Cards/Card.vue';
 import DarkModeToggle from '@/Components/Buttons/DarkModeToggle.vue';
 import GuestPackPicker from '@/Components/ResourcePacks/GuestPackPicker.vue';
+import LegalFooter from '@/Components/Display/LegalFooter.vue';
 import { useResourcePackIcon } from '@/composables/useResourcePackIcon';
 import { useEventColor } from '@/composables/useEventColor';
 
@@ -146,5 +147,7 @@ const eventDate = (iso) => dayjs(iso).format('ddd, MMM D · h:mm A');
                 </div>
             </div>
         </div>
+
+        <LegalFooter />
     </div>
 </template>
