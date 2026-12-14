@@ -79,6 +79,7 @@ jobs:
             type=sha,prefix=sha-,enable=${{ github.ref_type == 'branch' }}
           labels: |
             org.opencontainers.image.title=RuneManager
+            org.opencontainers.image.vendor=RuneManager
             org.opencontainers.image.licenses=AGPL-3.0-only
 
       - name: Set up Docker Buildx
