@@ -120,6 +120,7 @@ Set in `.env` (see `.env.production.example` for the full list). Instance-wide b
 | `GITHUB_TOKEN` | unset | Token for the resource-pack hub's GitHub API calls (otherwise 60 an hour per IP) |
 | `RUNEMANAGER_MANAGED` | `false` | Hosting providers: forces email verification and shows `MANAGED_REPORT_URL` / `MANAGED_CONTACT_EMAIL` in every footer |
 | `INTERNAL_API_TOKEN` | unset | Enables `GET /internal/stats` and `/internal/health` with this bearer token; block `/internal` at your proxy too |
+| `SENTRY_LARAVEL_DSN` / `SENTRY_BROWSER_DSN` | unset | Sentry DSNs for server and browser errors; empty sends nothing |
 | `TRUSTED_PROXIES` | `*` in compose | Proxies whose `X-Forwarded-*` headers are trusted; safe with the loopback bind |
 | `SESSION_SECURE_COOKIE` | `true` in the example | Send session cookies over HTTPS only |
 | `WOM_API_URL` | `https://api.wiseoldman.net/v2` | Wise Old Man API |
