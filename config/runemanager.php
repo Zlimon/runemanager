@@ -301,4 +301,17 @@ return [
 
     'trusted_proxies' => env('TRUSTED_PROXIES') ?: null,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Sentry (browser)
+    |--------------------------------------------------------------------------
+    |
+    | The DSN browsers report errors to, emitted into the page at runtime so
+    | one built image serves any site (see Instance::sentryClientConfig()).
+    | Unset sends nothing. The server side reads SENTRY_LARAVEL_DSN itself.
+    |
+    */
+
+    'sentry_browser_dsn' => env('SENTRY_BROWSER_DSN') ?: null,
+
 ];

@@ -106,6 +106,29 @@ it('emits the reverb client config without the secret', function () {
         ->not->toContain('super-secret-value');
 });
 
+it('emits no sentry config without a browser dsn', function () {
+    config(['runemanager.sentry_browser_dsn' => null]);
+
+    expect(Instance::sentryClientConfig())->toBeNull();
+    expect($this->get('/login')->assertOk()->getContent())->toContain('window.__sentry = null');
+});
+
+it('emits the sentry config with the site tag and release', function () {
+    config([
+        'app.url' => 'https://clan.example.com',
+        'runemanager.sentry_browser_dsn' => 'https://pub@o1.ingest.sentry.io/2',
+        'sentry.release' => '1.2.3',
+    ]);
+
+    expect(Instance::sentryClientConfig())->toMatchArray([
+        'dsn' => 'https://pub@o1.ingest.sentry.io/2',
+        'release' => '1.2.3',
+        'initialScope' => ['tags' => ['site' => 'clan.example.com']],
+    ]);
+    expect($this->get('/login')->assertOk()->getContent())->toContain('window.__sentry')
+        ->toContain('clan.example.com');
+});
+
 it('refuses to bootstrap when APP_URL has no scheme or host', function () {
     config(['app.url' => 'example.com']);
 

@@ -68,7 +68,7 @@ The stack in `compose.prod.yml` runs the app (web server, queue worker, schedule
 
 7. Log in at `/login`, then finish setup in Settings -> General (mode, names, operator contact email, default resource pack, hiscore refresh cadence).
 
-A pre-built image can be used instead of building: set `RUNEMANAGER_IMAGE` in `.env`. An optional Redis service is available with `--profile redis` (then set `QUEUE_CONNECTION`/`CACHE_STORE=redis` and `REDIS_HOST=redis`); the default uses the database for queue, cache and sessions.
+A pre-built image can be used instead of building: set `RUNEMANAGER_IMAGE` in `.env` to `ghcr.io/zlimon/runemanager:<version>` (for example `1.2.0`), or `:latest` for the newest release. An optional Redis service is available with `--profile redis` (then set `QUEUE_CONNECTION`/`CACHE_STORE=redis` and `REDIS_HOST=redis`); the default uses the database for queue, cache and sessions.
 
 ## Connecting the RuneLite plugin
 
@@ -128,6 +128,10 @@ Set in `.env` (see `.env.production.example` for the full list). Instance-wide b
 | `APP_HTTP_PORT` | `8000` | Host port the app container listens on |
 | `APP_BIND` | `127.0.0.1` | Host interface that port is bound to |
 | `RUNEMANAGER_IMAGE` | `runemanager:local` | Image to run |
+
+## Releases
+
+Pushing a tag `vX.Y.Z` publishes `ghcr.io/zlimon/runemanager:X.Y.Z` and moves `latest` to it, with `APP_VERSION` set to `X.Y.Z` (`.github/workflows/publish-image.yml`). A released version is never published again: fix forward with a new tag. Each push to `master` publishes `sha-<commit>` for testing; `latest` only ever points at a release.
 
 ## Updating
 

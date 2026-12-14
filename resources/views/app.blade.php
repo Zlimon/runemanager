@@ -33,6 +33,8 @@
         {{-- Client-facing Reverb connection details, read at runtime so one built
              image serves any host. Never includes the app secret. --}}
         <script>window.__reverb = @json(\App\Support\Instance::reverbClientConfig());</script>
+        {{-- Sentry's browser options, read at runtime like Reverb's; null sends nothing. --}}
+        <script>window.__sentry = @json(\App\Support\Instance::sentryClientConfig());</script>
         @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/css/app.css', "resources/js/Pages/{$page['component']}.vue"])
         @inertiaHead
 
