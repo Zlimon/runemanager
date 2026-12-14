@@ -3,7 +3,7 @@
 # site-agnostic and every per-site value (APP_URL, DB, Reverb, ...) is read
 # from the environment at runtime.
 
-ARG PHP_BASE=dunglas/frankenphp:1.12-php8.5-bookworm
+ARG PHP_BASE=dunglas/frankenphp:1.14.1-php8.5.13-bookworm
 
 # --- Shared PHP base: runtime extensions + supervisor ---------------------
 FROM ${PHP_BASE} AS base
